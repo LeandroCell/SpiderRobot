@@ -1,0 +1,124 @@
+# Aufgaben SpiderRobot V1
+
+Für jede Aufgabe gilt: Tests zuerst, `npm run check` grün, Änderungen gelesen, lokal committet.
+„Sicherheit“ heißt: sofort durch `pruefer` prüfen lassen.
+
+## Gerüst
+
+- [ ] **T1 Werkzeuge und Projektstruktur**
+  - Fertig: Node 26 installiert. `npm test` und `npm run check` laufen, Lizenz und Sesame-Hinweise liegen im Repo.
+  - Prüfen: `npm run check`
+- [ ] **T2 Sesame-Firmware übernehmen und bauen**
+  - Fertig: unveränderte Kopie ist ein eigener Commit. `npm run setup` erzeugt `secrets.h`,
+    ohne sie bricht der Build ab. `npm run build:fw` baut und prüft die Größe.
+  - Prüfen: Build mit und ohne `secrets.h`
+  - Braucht: T1
+- [ ] **T3 Minimaler Durchstich**
+  - Fertig: Eine Editor-Seite zeigt den Status aus `GET /api/status`, vom simulierten Roboter und vom Chip.
+    Ein Playwright-Test klickt sie durch.
+  - Prüfen: `npm run test:e2e`
+  - Braucht: T2
+- [ ] **T4 Automatische Prüfungen auf GitHub**
+  - Fertig: Workflow führt alle Prüfungen und den Firmware-Build aus. Veröffentlicht nichts.
+  - Prüfen: erster Lauf nach genehmigtem Push
+  - Braucht: T3
+
+**Kontrollpunkt:** Gerüst startet, alle Tests grün.
+
+## M1 Grundlage
+
+- [ ] **T5 Anmeldung (Sicherheit)**
+  - Fertig: Ohne Token gehen nur Status und Stopp, auch über die alten Sesame-Adressen. Sperre nach 5 Fehlversuchen.
+  - Prüfen: Schnittstellen-Tests mit fehlendem, falschem und abgelaufenem Token
+  - Braucht: T3
+- [ ] **T6 Stopp gilt für alles**
+  - Fertig: Nach Stopp folgt kein Servo-Befehl mehr, auch mitten in einer Sesame-Bewegung.
+  - Prüfen: Test mit aufgezeichneten Befehlen für alle 19 Bewegungen
+  - Braucht: T5
+- [ ] **T7 Heimnetz merken (Sicherheit)**
+  - Fertig: Verbindung nach Neustart von selbst, Ersatz-WLAN bleibt nutzbar. Das Passwort wird nie ausgegeben.
+  - Prüfen: am Chip neu starten, falsches Passwort testen
+  - Braucht: T5
+- [ ] **T8 Firmware-Update per WLAN (Sicherheit)**
+  - Fertig: Update gelingt. Abbruch, falsche Prüfsumme und nicht startende Firmware führen zur alten Version.
+  - Prüfen: am Chip alle vier Fälle
+  - Braucht: T7
+- [ ] **T9 Editor per WLAN aktualisieren (Sicherheit)**
+  - Fertig: `npm run deploy` lädt Editor-Dateien, eigene Daten bleiben erhalten. Nach Abbruch genügt ein neuer Versuch.
+  - Prüfen: Abbruch mitten im Hochladen
+  - Braucht: T8
+
+**Kontrollpunkt M1:** `pruefer`, Code-Review, Test am Chip, Bericht.
+
+## M2 Bewegungen
+
+- [ ] **T10 Format und Beispieldateien**
+  - Fertig: Editor und Firmware nehmen dieselben Dateien an und lehnen dieselben ab.
+  - Prüfen: `npm test`
+  - Braucht: T1
+- [ ] **T11 Zeitablauf und Abspieler**
+  - Fertig: Beide Seiten liefern für jede Beispielbewegung dieselben Befehle zur selben Zeit. Stopp, Wiederholung und Endlos getestet.
+  - Prüfen: `npm test`
+  - Braucht: T10
+- [ ] **T12 Speichern auf dem Chip (Sicherheit)**
+  - Fertig: 32 Bewegungen überstehen einen Neustart. Ein Stromausfall beim Speichern zerstört keine alte Datei.
+  - Prüfen: Schnittstellen-Tests gegen Simulation und Chip
+  - Braucht: T5, T10
+- [ ] **T13 Abspielen auf dem Chip**
+  - Fertig: Start innerhalb von 1 Sekunde gemeldet, Stopp innerhalb von 100 ms, Soll-Winkel stimmen mit dem Editor überein.
+  - Prüfen: Messskript am Chip
+  - Braucht: T6, T11, T12
+- [ ] **T14 Vorlagen aus Sesame erzeugen**
+  - Fertig: alle 19 Bewegungen als JSON, automatisch aus dem Sesame-Code aufgezeichnet.
+  - Prüfen: Vergleich der Servo-Befehle
+  - Braucht: T11
+- [ ] **T15 3D-Roboter**
+  - Fertig: zeigt acht Winkel richtig an, drehbar mit Maus, Finger und Tastatur. Ohne WebGL erscheint ein Hinweis und der Editor bleibt nutzbar.
+  - Prüfen: Grundstellung, Stand und einzelne Gelenke im Browser
+  - Braucht: T3
+- [ ] **T16 Posen bearbeiten**
+  - Fertig: Posen anlegen, kopieren, verschieben, löschen. Winkel und Dauer ändern. Rückgängig und Wiederholen.
+  - Prüfen: Playwright mit Maus und nur mit Tastatur
+  - Braucht: T10, T15
+- [ ] **T17 Vorschau abspielen**
+  - Fertig: Leiste und 3D-Roboter laufen gleichzeitig, reduzierte Bewegung wird beachtet.
+  - Prüfen: Playwright
+  - Braucht: T11, T16
+- [ ] **T18 Bibliothek und Dateien**
+  - Fertig: Bewegungen verwalten, Vorlagen kopieren, als Datei sichern und laden. Ungespeichertes geht nicht unbemerkt verloren.
+  - Prüfen: Playwright
+  - Braucht: T14, T16
+- [ ] **T19 Auf den Roboter**
+  - Fertig: anmelden, laden, abspielen, stoppen im Browser. Verbindungsabbruch wird klar gemeldet.
+  - Prüfen: Playwright gegen Simulation, dann am Chip
+  - Braucht: T13, T17, T18
+
+**Kontrollpunkt M2:** `pruefer`, Gestaltung im laufenden Programm, Handy, Test am Chip, Bericht.
+
+## M3 Gesichter
+
+- [ ] **T20 Format, Speichern, Anzeigen (Sicherheit)**
+  - Fertig: Eigene Gesichter überstehen einen Neustart. Die Anzeige nutzt sie wie Sesame-Gesichter.
+  - Prüfen: gemeinsame Beispiele, Schnittstellen-Tests
+  - Braucht: T12
+- [ ] **T21 Mal-Editor**
+  - Fertig: Stift, Radierer, Linie, Füllen, Spiegeln, Rückgängig auf 128×64. Sesame-Gesichter als Vorlage.
+  - Prüfen: Logik-Tests, Playwright mit Maus und Finger
+  - Braucht: T20
+- [ ] **T22 Mehrere Bilder je Gesicht**
+  - Fertig: 1 bis 6 Bilder anlegen, ordnen und ansehen.
+  - Prüfen: Playwright
+  - Braucht: T21
+- [ ] **T23 Gesichter in Bewegungen**
+  - Fertig: Gesicht je Pose wählbar, in der Vorschau sichtbar. Ein gelöschtes Gesicht stört die Bewegung nicht.
+  - Prüfen: Playwright, Status am Chip
+  - Braucht: T19, T22
+
+**Kontrollpunkt M3:** `pruefer`, Gestaltung, Bericht.
+
+## Abschluss
+
+- [ ] **T24 Abnahme**
+  - Fertig: alle 9 Punkte aus `SPEC.md` einzeln belegt, README und Anleitung auf aktuellem Stand.
+  - Prüfen: Programm mit Laptop, Handy und Chip wirklich benutzen
+  - Braucht: T23
