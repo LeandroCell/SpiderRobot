@@ -1,6 +1,7 @@
 #include "Arduino.h"
 #include "check.h"
 #include "../spider-robot/session-auth.h"
+#include "../spider-robot/request-budget.h"
 #include "../spider-robot/request-rules.h"
 
 static const uint64_t HOUR = 3600ull * 1000;
@@ -81,6 +82,29 @@ int main() {
   CHECK(!isWifiInput("123456789012345678901234567890123", "12345678"));
   CHECK(!isWifiInput("Heimnetz", "1234567"));
   CHECK(!isWifiInput("Heimnetz", std::string(64, 'x').c_str()));
+
+  {  // Auch ein Absender, der alle paar Sekunden ein Byte schickt, wird beendet
+    RequestBudget budget;
+    budget.begin(1000);
+    CHECK(!budget.isSilent(1500));
+    CHECK(budget.isSilent(1501));
+    budget.count(1);
+    CHECK(!budget.isSilent(3000));
+    CHECK(!budget.isUsedUp(4000));
+    CHECK(budget.isUsedUp(4001));
+    budget.begin(5000);
+    budget.count(RequestBudget::MAX_BYTES - 1);
+    CHECK(!budget.isUsedUp(5000));
+    budget.allow(1000, 60000);
+    budget.count(999);
+    CHECK(!budget.isUsedUp(60000));
+    budget.count(1);
+    CHECK(budget.isUsedUp(60000));
+    budget.begin(70000);
+    CHECK(!budget.isUsedUp(70000));
+    budget.count(RequestBudget::MAX_BYTES);
+    CHECK(budget.isUsedUp(70000));
+  }
 
   std::puts("ok auth-test");
 }

@@ -55,6 +55,7 @@ Der Roboter gehört nur ins eigene Netz. Nie im Router für das Internet freigeb
 | `npm run test:e2e` | Browser-Tests |
 | `npm run test:robot` | Schnittstelle am echten Roboter prüfen, Adresse in `ROBOT_URL` |
 | `npm run build:fw` | Firmware bauen |
+| `npm run check:robot` | Updates, Rückkehr zur alten Firmware und Stopp am echten Roboter prüfen |
 | `npm run check` | alles zusammen |
 
 ## Mehr

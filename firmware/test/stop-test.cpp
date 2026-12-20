@@ -15,27 +15,47 @@ void enterIdle() {}
 
 static unsigned long now, stopAt, switchAt;
 static std::vector<unsigned long> writes;
+static uint32_t fingerprint;  // über Servo, Winkel und Zeitpunkt aller Befehle
 static size_t writesAtStop;
 unsigned long millis() { return now; }
-void writeServo(uint8_t, int) { writes.push_back(now); }
+void writeServo(uint8_t channel, int angle) {
+  writes.push_back(now);
+  for (uint32_t value : {(uint32_t)channel, (uint32_t)angle, (uint32_t)now}) fingerprint = (fingerprint ^ value) * 16777619u;
+}
 void serviceRobot() {
   now += 5;
   if (now >= stopAt) { stopAt = -1; stopMotion(); writesAtStop = writes.size(); }
   if (now >= switchAt) { switchAt = -1; currentCommand = "wave"; }
 }
 
-struct Motion { const char* command; std::function<void()> run; };
+// Die Prüfzahlen stammen aus der unveränderten Sesame-Fassung. Weicht eine ab, bewegt sich der Roboter anders.
+struct Motion { const char* command; std::function<void()> run; uint32_t fingerprint; bool isEndless = false; };
 static const std::vector<Motion> motions = {
-  {"rest", runRestPose}, {"stand", [] { runStandPose(1); }}, {"wave", runWavePose}, {"dance", runDancePose},
-  {"swim", runSwimPose}, {"point", runPointPose}, {"pushup", runPushupPose}, {"bow", runBowPose},
-  {"cute", runCutePose}, {"freaky", runFreakyPose}, {"worm", runWormPose}, {"shake", runShakePose},
-  {"shrug", runShrugPose}, {"dead", runDeadPose}, {"crab", runCrabPose}, {"forward", runWalkPose},
-  {"backward", runWalkBackward}, {"left", runTurnLeft}, {"right", runTurnRight},
+  {"rest", runRestPose, 0x1f047e55},
+  {"stand", [] { runStandPose(1); }, 0xc9d66c05},
+  {"wave", runWavePose, 0x2acc9d34},
+  {"dance", runDancePose, 0x01f06301},
+  {"swim", runSwimPose, 0x26ab65c5},
+  {"point", runPointPose, 0xcbfd3538},
+  {"pushup", runPushupPose, 0x4079f536},
+  {"bow", runBowPose, 0x8911a17a},
+  {"cute", runCutePose, 0x1a668b3b},
+  {"freaky", runFreakyPose, 0x8a85e4a3},
+  {"worm", runWormPose, 0x2543e609},
+  {"shake", runShakePose, 0x3979cb56},
+  {"shrug", runShrugPose, 0x843a38cd},
+  {"dead", runDeadPose, 0x24c44a67},
+  {"crab", runCrabPose, 0x96bed411},
+  {"forward", runWalkPose, 0xda645d07, true},
+  {"backward", runWalkBackward, 0x801f58f7, true},
+  {"left", runTurnLeft, 0x5743c049, true},
+  {"right", runTurnRight, 0x67cb737b, true},
 };
 
 static void play(const Motion& motion, unsigned long stopTime, unsigned long switchTime = -1) {
   now = 0; stopAt = stopTime; switchAt = switchTime;
   writes.clear();
+  fingerprint = 2166136261u;
   currentCommand = motion.command;
   allowMotion();
   motion.run();
@@ -44,6 +64,8 @@ static void play(const Motion& motion, unsigned long stopTime, unsigned long swi
 int main() {
   CHECK(motions.size() == 19);
   for (const Motion& motion : motions) {
+    play(motion, -1, motion.isEndless ? 5000 : -1);
+    CHECK(fingerprint == motion.fingerprint);
     for (unsigned long stopTime = 5; stopTime < 12000; stopTime += 35) {
       play(motion, stopTime);
       const bool stoppedInTime = now >= stopTime;
@@ -56,14 +78,14 @@ int main() {
   }
 
   // Richtungswechsel ohne Stopp: Sesame stellt sich erst hin, der neue Befehl bleibt erhalten.
-  play({"forward", runWalkPose}, -1, 1000);
+  play({"forward", runWalkPose, true}, -1, 1000);
   CHECK(currentCommand == "wave");
   CHECK(writes.back() > 1000);
 
   // Nach einem Stopp lässt sich wieder starten.
-  play({"wave", runWavePose}, 300);
+  play({"wave", runWavePose, 0}, 300);
   const size_t stoppedWrites = writes.size();
-  play({"wave", runWavePose}, -1);
+  play({"wave", runWavePose, 0}, -1);
   CHECK(writes.size() > stoppedWrites);
 
   std::puts("ok stop-test");

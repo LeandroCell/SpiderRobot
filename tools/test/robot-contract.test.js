@@ -26,7 +26,7 @@ after(() => server?.close());
 
 function call(method, path, { body, headers } = {}) {
   return fetch(new URL(path, robotUrl), {
-    method, headers, redirect: 'manual', body: typeof body === 'object' ? JSON.stringify(body) : body,
+    method, headers, redirect: 'manual', body: body?.constructor === Object ? JSON.stringify(body) : body,
     signal: AbortSignal.timeout(10_000),
   });
 }
@@ -111,7 +111,7 @@ test('refuses editor files with unexpected names', async () => {
 
 test('refuses firmware with a missing or wrong checksum and keeps running', async () => {
   const before = (await (await call('GET', '/api/status')).json()).buildId;
-  const body = Buffer.alloc(4096, 0xe9).toString('latin1');
+  const body = Buffer.alloc(4096, 0xe9);
   await assertError(await post('/api/firmware', body, { authorization }), 422, 'VALIDATION_ERROR');
   const wrong = { authorization, 'x-firmware-sha256': '0'.repeat(64) };
   await assertError(await post('/api/firmware', body, wrong), 422, 'INVALID_FIRMWARE');

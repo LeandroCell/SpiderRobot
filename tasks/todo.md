@@ -27,23 +27,23 @@ Für jede Aufgabe gilt: Tests zuerst, `npm run check` grün, Änderungen gelesen
 
 ## M1 Grundlage
 
-- [ ] **T5 Anmeldung (Sicherheit)**
+- [x] **T5 Anmeldung (Sicherheit)**
   - Fertig: Ohne Token gehen nur Status und Stopp, auch über die alten Sesame-Adressen. Sperre nach 5 Fehlversuchen.
   - Prüfen: Schnittstellen-Tests mit fehlendem, falschem und abgelaufenem Token
   - Braucht: T3
-- [ ] **T6 Stopp gilt für alles**
+- [x] **T6 Stopp gilt für alles**
   - Fertig: Nach Stopp folgt kein Servo-Befehl mehr, auch mitten in einer Sesame-Bewegung.
   - Prüfen: Test mit aufgezeichneten Befehlen für alle 19 Bewegungen
   - Braucht: T5
-- [ ] **T7 Heimnetz merken (Sicherheit)**
+- [ ] **T7 Heimnetz merken (Sicherheit)** – gebaut, Prüfung am Chip offen
   - Fertig: Verbindung nach Neustart von selbst, Ersatz-WLAN bleibt nutzbar. Das Passwort wird nie ausgegeben.
   - Prüfen: am Chip neu starten, falsches Passwort testen
   - Braucht: T5
-- [ ] **T8 Firmware-Update per WLAN (Sicherheit)**
+- [ ] **T8 Firmware-Update per WLAN (Sicherheit)** – gebaut, Prüfung am Chip offen
   - Fertig: Update gelingt. Abbruch, falsche Prüfsumme und nicht startende Firmware führen zur alten Version.
   - Prüfen: am Chip alle vier Fälle
   - Braucht: T7
-- [ ] **T9 Editor per WLAN aktualisieren (Sicherheit)**
+- [ ] **T9 Editor per WLAN aktualisieren (Sicherheit)** – gebaut, Prüfung am Chip offen
   - Fertig: `npm run deploy` lädt Editor-Dateien, eigene Daten bleiben erhalten. Nach Abbruch genügt ein neuer Versuch.
   - Prüfen: Abbruch mitten im Hochladen
   - Braucht: T8

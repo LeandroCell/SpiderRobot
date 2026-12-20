@@ -1,6 +1,5 @@
 // Teil von SpiderRobot. Geändert gegenüber Sesame Robot (Apache 2.0), siehe NOTICE.
 #include <WiFi.h>
-#include <WebServer.h>
 #include <DNSServer.h>
 #include <ESPmDNS.h>
 #include <Wire.h>
@@ -8,6 +7,8 @@
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 #include <Preferences.h>
+#include "robot-server.h"
+#include "firmware-check.h"
 #include "face-bitmaps.h"
 #include "servo-control.h"
 #include "movement-sequences.h"
@@ -50,7 +51,7 @@ DNSServer dnsServer;
 const byte DNS_PORT = 53;
 
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
-WebServer server(80);
+RobotServer server(80);
 
 // Global state for animations
 String currentCommand = "";
@@ -205,7 +206,6 @@ const FaceFpsEntry faceFpsEntries[] = {
 
 // Prototypes
 void queueWifiSetup(const String& ssid, const String& pass, bool fromUser);
-void confirmFirmware();
 String firmwareBuildId();
 void updateFaceBitmap(const unsigned char* bitmap);
 void setFace(const String& faceName);
@@ -441,7 +441,7 @@ void updateWifiSetup() {
 
   // WIFI_SETUP_CONNECTING
   wl_status_t st = WiFi.status();
-  if (st == WL_CONNECTED) {
+  if (st == WL_CONNECTED && WiFi.SSID() == wifiSetupSsid) {
     networkConnected = true;
     networkIP = WiFi.localIP();
     Serial.println("Connected! IP: " + networkIP.toString());
@@ -537,6 +537,7 @@ void handleWifiStatus() {
 #include "robot-api.h"
 
 void setup() {
+  startFirmwareCheck(5 * 60 * 1000);
   Serial.begin(115200);
   randomSeed(micros());
   
@@ -559,9 +560,9 @@ void setup() {
   // --- WIFI CONFIGURATION ---
   // The WiFi driver must not store credentials on its own; we keep them in "preferences".
   WiFi.persistent(false);
+  WiFi.setAutoReconnect(false);  // retryStoredWifi() decides when, so our own WiFi stays usable
   WiFi.mode(WIFI_AP);
   preferences.begin("wifi");
-  setupFirmwareCheck();
   if (!LittleFS.begin(true)) Serial.println("LittleFS not available.");
 
   // --- ACCESS POINT CONFIGURATION ---
@@ -896,6 +897,10 @@ void updateIdleBlink() {
 
 // ====== HELPERS ======
 void writeServo(uint8_t channel, int angle) {
+  // Never two servos at once, also when a web command interrupts a motion: protects the power supply.
+  static unsigned long lastWriteMs = 0;
+  while (millis() - lastWriteMs < 20) delay(1);
+  lastWriteMs = millis();
   servos[channel].write(constrain(angle + servoSubtrim[channel], 0, 180));
   commandedAngles[channel] = constrain(angle, 0, 180);
 }
@@ -904,7 +909,7 @@ void serviceRobot() {
   server.handleClient();
   dnsServer.processNextRequest();
   updateAnimatedFace();
-  updateFirmwareCheck();
+  updateRestart();
   delay(1);
 }
 

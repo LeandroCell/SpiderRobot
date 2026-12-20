@@ -104,13 +104,15 @@ Schützenswert sind WLAN-Passwort, Firmware und die Kontrolle über die Servos.
 | Fremde Webseite löst Befehle aus | Token in eigenem Header, keine Freigabe für andere Seiten (CORS) |
 | Manipulierte oder riesige Dateien | Größe vor dem Einlesen prüfen, strenge Formatprüfung, nur erlaubte Dateinamen |
 | Schadcode über Namen im Editor | Texte nie als HTML einsetzen, strenge Content-Security-Policy |
+| Anfrage hält den Webserver fest | höchstens 3 Sekunden und 20 KB je Anfrage, mehr nur für angemeldete Uploads |
 | Defektes Update | Prüfsumme, zweiter Speicherplatz, automatische Rückkehr zur alten Version |
 | Zugangsdaten im öffentlichen Repo | `secrets.h` steht in `.gitignore`, ein Test prüft auf versehentliche Aufnahme |
 
 `npm run setup` erzeugt zwei zufällige Passwörter in `secrets.h`: eins für das Roboter-WLAN, eins für
 die Steuerung. Das Heimnetz wird später im Browser eingetragen und nur auf dem Chip gespeichert.
 
-**Bleibende Risiken:** HTTP ist unverschlüsselt. Wer im selben WLAN mitliest, kann das Passwort sehen.
+**Bleibende Risiken:** Wer im selben WLAN ist, kann den Webserver mit vielen Anfragen ausbremsen, auch den
+Stopp. Jede Anfrage endet aber nach 3 Sekunden. HTTP ist unverschlüsselt. Wer im selben WLAN mitliest, kann das Passwort sehen.
 Wer den Chip in der Hand hat, kann ihn auslesen.
 
 ## Gestaltungsrichtung

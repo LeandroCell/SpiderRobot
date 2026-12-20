@@ -6,7 +6,6 @@
 #include <LittleFS.h>
 #include <Update.h>
 #include <esp_app_desc.h>
-#include <esp_ota_ops.h>
 #include <esp_random.h>
 #include <esp_timer.h>
 #include <uri/UriBraces.h>
@@ -16,14 +15,13 @@
 
 static const int MAX_BODY_BYTES = 16 * 1024;
 static const size_t RESERVED_FOR_USER_DATA = 512 * 1024;
-static const unsigned long CONFIRM_FIRMWARE_WITHIN_MS = 5 * 60 * 1000;
 
 SessionAuth auth(ROBOT_PASSWORD, esp_random);
 String requestBody;
 bool uploadComplete = false;
 File editorUpload;
-bool firmwareUnconfirmed = false;
-unsigned long restartRequestedMs = 0;  // 0 = kein Neustart geplant
+bool restartRequested = false;
+unsigned long restartRequestedMs = 0;
 
 // ---------- Antworten ----------
 
@@ -51,8 +49,8 @@ bool isAllowed() {
          auth.isValid(server.header("Authorization").c_str(), nowMs());
 }
 
-// Der Webserver liest den Inhalt einer Anfrage, bevor er den Handler aufruft. Deshalb muss die
-// Ablehnung schon hier passieren, sonst könnte jeder im Netz den Arbeitsspeicher füllen.
+// Der Webserver liest den Inhalt einer Anfrage, bevor er den Handler aufruft. Deshalb wird schon beim
+// ersten Block abgelehnt. Formulare (multipart) kommen hier nicht vorbei, sie begrenzt nur RequestBudget.
 void refuseBody(int status, const char* code, const char* message) {
   const String json = errorJson(code, message);
   NetworkClient& client = server.client();
@@ -171,24 +169,11 @@ void handleWifiForget() {
 
 // ---------- Firmware-Update ----------
 
-// Verhindert, dass der Arduino-Core neue Firmware sofort für gut erklärt.
-extern "C" bool verifyRollbackLater() {
-  return true;
-}
-
 String firmwareBuildId() {
   const uint8_t* hash = esp_app_get_description()->app_elf_sha256;
   char id[17];
   for (int i = 0; i < 8; i++) snprintf(id + i * 2, 3, "%02x", hash[i]);
   return id;
-}
-
-// Neue Firmware gilt erst, wenn WLAN und Webserver nachweislich laufen. Sonst kehrt der Chip zur
-// alten zurück: nach Ablauf der Frist oder beim nächsten Neustart.
-void confirmFirmware() {
-  if (!firmwareUnconfirmed) return;
-  firmwareUnconfirmed = false;
-  esp_ota_mark_app_valid_cancel_rollback();
 }
 
 void receiveFirmware() {
@@ -197,6 +182,10 @@ void receiveFirmware() {
     uploadComplete = false;
     const esp_partition_t* target = esp_ota_get_next_update_partition(nullptr);
     if (!acceptBody(target->size)) return;
+    // Das Update überschreibt die vorige Firmware. Vorher muss die laufende als gut gelten, und das tut
+    // sie: Gerade kam eine angemeldete Anfrage über das WLAN an.
+    confirmFirmware();
+    server.allowUpload(server.clientContentLength());
     stopMotion();
     Update.abort();
     if (!Update.begin(server.clientContentLength()) || !Update.setSHA256(server.header("X-Firmware-SHA256").c_str())) {
@@ -219,7 +208,8 @@ void handleFirmware() {
     return;
   }
   uploadComplete = false;
-  restartRequestedMs = millis() | 1;
+  restartRequestedMs = millis();
+  restartRequested = true;
   sendOk();
 }
 
@@ -237,11 +227,13 @@ void receiveEditorFile() {
       refuseBody(422, "VALIDATION_ERROR", "Dateiname ist ungültig");
       return;
     }
+    server.allowUpload(server.clientContentLength());
     editorUpload = LittleFS.open(temporaryPath, "w", true);
   } else if (raw.status == RAW_WRITE) {
     if (editorUpload && editorUpload.write(raw.buf, raw.currentSize) != raw.currentSize) editorUpload.close();
   } else if (raw.status == RAW_END) {
     if (!editorUpload) return;
+    editorUpload.flush();  // size() sieht sonst nur, was schon auf dem Speicher ist
     const bool isWhole = editorUpload.size() == raw.totalSize && raw.totalSize > 0;
     editorUpload.close();
     uploadComplete = isWhole && LittleFS.rename(temporaryPath, "/www/" + server.pathArg(0));
@@ -325,13 +317,6 @@ void registerRoutes() {
   server.on(UriGlob("*"), HTTP_ANY, handleOtherRequest, refuseUnknownBody);
 }
 
-void setupFirmwareCheck() {
-  esp_ota_img_states_t state;
-  firmwareUnconfirmed = esp_ota_get_state_partition(esp_ota_get_running_partition(), &state) == ESP_OK &&
-                        state == ESP_OTA_IMG_PENDING_VERIFY;
-}
-
-void updateFirmwareCheck() {
-  if (restartRequestedMs != 0 && millis() - restartRequestedMs > 500) ESP.restart();
-  if (firmwareUnconfirmed && millis() > CONFIRM_FIRMWARE_WITHIN_MS) esp_ota_mark_app_invalid_rollback_and_reboot();
+void updateRestart() {
+  if (restartRequested && millis() - restartRequestedMs > 500) ESP.restart();
 }
