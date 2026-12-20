@@ -1,0 +1,116 @@
+:root {
+  --page: #fafafa;
+  --card: #ffffff;
+  --text: #171717;
+  --text-secondary: #525252;
+  --hairline: rgb(23 23 23 / 8%);
+  --accent: #1f6b4f;
+  --danger: #c62828;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #141415;
+    --card: #19191b;
+    --text: #ededed;
+    --text-secondary: #a1a1a6;
+    --hairline: rgb(237 237 237 / 8%);
+    --accent: #7cc9a6;
+    --danger: #f2777a;
+  }
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  background: var(--page);
+  color: var(--text);
+  font: 1rem/1.5 "IBM Plex Sans", system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 24px 16px;
+  display: grid;
+  gap: 24px;
+}
+
+h1 {
+  font-size: 1.75rem;
+  font-weight: 500;
+  line-height: 1.15;
+}
+
+#connection {
+  margin-top: 8px;
+  color: var(--text-secondary);
+}
+
+#connection[data-state="connected"] {
+  color: var(--accent);
+}
+
+#connection[data-state="lost"] {
+  color: var(--danger);
+}
+
+dl,
+table {
+  width: 100%;
+  background: var(--card);
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+}
+
+dl {
+  padding: 8px 16px;
+}
+
+dl div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 16px;
+  padding: 8px 0;
+}
+
+dt,
+caption,
+thead th {
+  color: var(--text-secondary);
+}
+
+table {
+  border-spacing: 0;
+}
+
+caption {
+  padding-bottom: 8px;
+  text-align: left;
+}
+
+th {
+  font-weight: 400;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+th:last-child,
+td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

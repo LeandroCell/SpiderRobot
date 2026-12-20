@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>SpiderRobot</title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>SpiderRobot</h1>
+        <p id="connection" role="status">Verbindung wird aufgebaut</p>
+      </header>
+      <dl>
+        <div><dt>Firmware</dt><dd id="firmware-version">–</dd></div>
+        <div><dt>Bewegung</dt><dd id="current-command">–</dd></div>
+      </dl>
+      <table>
+        <caption>Soll-Winkel der Beine</caption>
+        <thead><tr><th scope="col">Servo</th><th scope="col">Winkel</th></tr></thead>
+        <tbody id="angles"></tbody>
+      </table>
+    </main>
+  </body>
+</html>

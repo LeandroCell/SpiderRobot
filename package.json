@@ -2,10 +2,18 @@
   "name": "spider-robot",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=26" },
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
     "setup": "node tools/setup.mjs",
+    "dev": "node tools/dev-server.mjs",
     "test": "node --test \"editor/test/*.test.js\" \"tools/test/*.test.js\"",
-    "check": "npm test"
+    "test:e2e": "playwright test",
+    "build:fw": "node tools/build-firmware.mjs",
+    "check": "npm test && npm run test:e2e && npm run build:fw"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
   }
 }
