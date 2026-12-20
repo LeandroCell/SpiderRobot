@@ -30,3 +30,33 @@ test('fits the narrowest phone at double text size', async ({ page }) => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+const movingStatus = {
+  firmwareVersion: '0.1.0', freeHeapBytes: 1, angles: [10, 20, 30, 40, 50, 60, 70, null],
+  currentCommand: 'wave', currentFace: 'wave', networkConnected: false, apIP: '192.168.4.1',
+};
+
+test('shows the movement and the angle of every servo', async ({ page }) => {
+  await page.route('**/api/status', (route) => route.fulfill({ json: movingStatus }));
+  await page.goto('/');
+  await expect(page.locator('#current-command')).toHaveText('wave');
+  await expect(page.locator('#angles tr')).toHaveText([
+    'R110°', 'R220°', 'L130°', 'L240°', 'R450°', 'R360°', 'L370°', 'L4–',
+  ]);
+});
+
+test('does not show old values as current after the connection is lost', async ({ page }) => {
+  await page.route('**/api/status', (route) => route.fulfill({ json: movingStatus }));
+  await page.goto('/');
+  await expect(page.locator('#current-command')).toHaveText('wave');
+  await page.unroute('**/api/status');
+  await page.route('**/api/status', (route) => route.abort());
+  await expect(page.locator('#current-command')).toHaveText('–');
+  await expect(page.locator('#angles td')).toHaveText(Array(8).fill('–'));
+});
+
+test('points to the firmware when the answer does not fit', async ({ page }) => {
+  await page.route('**/api/status', (route) => route.fulfill({ json: { currentCommand: '' } }));
+  await page.goto('/');
+  await expect(page.getByRole('status')).toContainText('Firmware');
+});

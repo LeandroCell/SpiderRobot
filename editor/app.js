@@ -1,4 +1,4 @@
-import { createRobotClient, SERVO_NAMES } from './robot-client.js';
+import { createRobotClient, InvalidAnswerError, SERVO_NAMES } from './robot-client.js';
 
 const POLL_INTERVAL_MS = 1000;
 
@@ -11,9 +11,7 @@ const angleCells = SERVO_NAMES.map((name) => {
   header.scope = 'row';
   header.textContent = name;
   row.append(header);
-  const cell = row.insertCell();
-  cell.textContent = '–';
-  return cell;
+  return row.insertCell();
 });
 
 // Nur bei Änderung schreiben, sonst liest ein Screenreader den Status jede Sekunde vor.
@@ -21,22 +19,34 @@ function setText(element, text) {
   if (element.textContent !== text) element.textContent = text;
 }
 
-function showStatus(status) {
-  setText(connection, 'Verbunden');
-  connection.dataset.state = 'connected';
-  setText(document.querySelector('#firmware-version'), status.firmwareVersion);
-  setText(document.querySelector('#current-command'), status.currentCommand || 'keine');
-  status.angles.forEach((angle, index) => setText(angleCells[index], angle === null ? '–' : `${angle}°`));
+function showConnection(state, text) {
+  connection.dataset.state = state;
+  setText(connection, text);
+}
+
+function showValues({ firmwareVersion, currentCommand, angles }) {
+  setText(document.querySelector('#firmware-version'), firmwareVersion);
+  setText(document.querySelector('#current-command'), currentCommand);
+  angles.forEach((angle, index) => setText(angleCells[index], angle === null ? '–' : `${angle}°`));
+}
+
+function clearValues() {
+  showValues({ firmwareVersion: '–', currentCommand: '–', angles: SERVO_NAMES.map(() => null) });
 }
 
 async function poll() {
   try {
-    showStatus(await robot.getStatus());
-  } catch {
-    setText(connection, 'Keine Verbindung zum Roboter, neuer Versuch läuft');
-    connection.dataset.state = 'lost';
+    const status = await robot.getStatus();
+    showValues({ ...status, currentCommand: status.currentCommand || 'keine' });
+    showConnection('connected', 'Verbunden');
+  } catch (error) {
+    clearValues();
+    showConnection('lost', error instanceof InvalidAnswerError
+      ? 'Der Roboter antwortet unerwartet. Passt die Firmware-Version?'
+      : 'Keine Verbindung zum Roboter, neuer Versuch läuft');
   }
   setTimeout(poll, POLL_INTERVAL_MS);
 }
 
+clearValues();
 poll();

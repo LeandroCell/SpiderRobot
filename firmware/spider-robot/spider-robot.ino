@@ -664,7 +664,7 @@ void handleWifiStatus() {
 // 200 + portal HTML), captive-portal redirect for everything else.
 void handleNotFound() {
   if (server.uri().startsWith("/api/")) {
-    server.send(404, "application/json", "{\"error\":\"Not found\"}");
+    server.send(404, "application/json", "{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Nicht gefunden\"}}");
     return;
   }
   handleRoot();

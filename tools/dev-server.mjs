@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { createServer, request } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
+import { pipeline } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { createFakeRobot } from './fake-robot.mjs';
@@ -31,10 +32,14 @@ async function serveEditor(req, res) {
 }
 
 function forwardTo(robotUrl) {
+  if (!URL.canParse(robotUrl) || new URL(robotUrl).protocol !== 'http:') {
+    throw new Error(`Adresse des Roboters muss mit http:// beginnen: ${robotUrl}`);
+  }
   return (req, res) => {
     const forwarded = request(new URL(req.url, robotUrl), { method: req.method, headers: req.headers }, (answer) => {
       res.writeHead(answer.statusCode, answer.headers);
-      answer.pipe(res);
+      // Anders als pipe() beendet pipeline() die Antwort auch, wenn der Roboter mittendrin abbricht.
+      pipeline(answer, res, () => {});
     });
     forwarded.on('error', () => {
       if (res.headersSent) return res.destroy();

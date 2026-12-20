@@ -62,3 +62,20 @@ test('answers 502 when the real robot is unreachable', async () => {
   assert.equal(response.status, 502);
   assert.equal((await response.json()).error.code, 'ROBOT_UNREACHABLE');
 });
+
+test('rejects a robot address that is not a plain http URL', () => {
+  for (const robotUrl of ['192.168.4.1', 'localhost:8081', 'https://192.168.4.1']) {
+    assert.throws(() => createDevServer({ robotUrl }), /http:\/\//, robotUrl);
+  }
+});
+
+test('ends the request when the robot disconnects in the middle of an answer', async () => {
+  const robotUrl = await listen(createServer((req, res) => {
+    res.writeHead(200, { 'content-length': 100 });
+    res.write('partial');
+    setTimeout(() => res.destroy(), 50);
+  }));
+  const url = await listen(createDevServer({ robotUrl }));
+  const response = await fetch(`${url}/api/status`, { signal: AbortSignal.timeout(2000) });
+  await assert.rejects(response.text(), (error) => error.name !== 'TimeoutError');
+});
