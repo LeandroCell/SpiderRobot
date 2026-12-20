@@ -35,7 +35,8 @@ Das ist nur beim ersten Mal nötig. Beide Dateien in `build/` enthalten die Pass
 2. Editor laden: `npm run deploy -- --robot http://192.168.4.1`
 3. http://192.168.4.1 öffnen, mit `ROBOT_PASSWORD` anmelden und das Heimnetz eintragen.
 
-Danach ist der Roboter im Heimnetz unter http://spider-robot.local erreichbar:
+Danach ist der Roboter im Heimnetz unter http://spider-robot.local erreichbar. Er leitet auf seine
+IP-Adresse um, damit Stopp nicht auf die langsame Namenssuche von Windows wartet:
 
 ```text
 npm run deploy                   Editor aktualisieren

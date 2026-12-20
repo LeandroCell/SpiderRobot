@@ -269,6 +269,13 @@ bool serveEditorFile(const String& name) {
 
 // Ohne Editor-Dateien erscheint die Steuerseite von Sesame. Unter /classic ist sie immer erreichbar.
 void handleStartPage() {
+  // Windows sucht .local-Namen alle paar Sekunden neu und braucht dafür fast 3 Sekunden. Über die
+  // IP-Adresse trifft diese Pause nie den Stopp-Knopf.
+  if (server.hostHeader().equalsIgnoreCase(deviceHostname + ".local")) {
+    server.sendHeader("Location", "http://" + server.client().localIP().toString() + "/");
+    server.send(302, "text/plain", "");
+    return;
+  }
   if (!serveEditorFile("index.html")) handleRoot();
 }
 

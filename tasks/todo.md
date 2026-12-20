@@ -13,7 +13,7 @@ Für jede Aufgabe gilt: Tests zuerst, `npm run check` grün, Änderungen gelesen
     ohne sie bricht der Build ab. `npm run build:fw` baut und prüft die Größe.
   - Prüfen: Build mit und ohne `secrets.h`
   - Braucht: T1
-- [ ] **T3 Minimaler Durchstich**
+- [x] **T3 Minimaler Durchstich**
   - Fertig: Eine Editor-Seite zeigt den Status aus `GET /api/status`, vom simulierten Roboter und vom Chip.
     Ein Playwright-Test klickt sie durch.
   - Prüfen: `npm run test:e2e`
@@ -35,15 +35,15 @@ Für jede Aufgabe gilt: Tests zuerst, `npm run check` grün, Änderungen gelesen
   - Fertig: Nach Stopp folgt kein Servo-Befehl mehr, auch mitten in einer Sesame-Bewegung.
   - Prüfen: Test mit aufgezeichneten Befehlen für alle 19 Bewegungen
   - Braucht: T5
-- [ ] **T7 Heimnetz merken (Sicherheit)** – gebaut, Prüfung am Chip offen
+- [x] **T7 Heimnetz merken (Sicherheit)**
   - Fertig: Verbindung nach Neustart von selbst, Ersatz-WLAN bleibt nutzbar. Das Passwort wird nie ausgegeben.
   - Prüfen: am Chip neu starten, falsches Passwort testen
   - Braucht: T5
-- [ ] **T8 Firmware-Update per WLAN (Sicherheit)** – gebaut, Prüfung am Chip offen
+- [x] **T8 Firmware-Update per WLAN (Sicherheit)**
   - Fertig: Update gelingt. Abbruch, falsche Prüfsumme und nicht startende Firmware führen zur alten Version.
   - Prüfen: am Chip alle vier Fälle
   - Braucht: T7
-- [ ] **T9 Editor per WLAN aktualisieren (Sicherheit)** – gebaut, Prüfung am Chip offen
+- [x] **T9 Editor per WLAN aktualisieren (Sicherheit)**
   - Fertig: `npm run deploy` lädt Editor-Dateien, eigene Daten bleiben erhalten. Nach Abbruch genügt ein neuer Versuch.
   - Prüfen: Abbruch mitten im Hochladen
   - Braucht: T8

@@ -96,7 +96,7 @@ unsigned long wifiSetupQueuedMs = 0;
 unsigned long wifiSetupStartMs = 0;
 bool wifiRestoreApOnly = false;      // drop the station iface again after an AP-only scan
 const uint32_t WIFI_CONNECT_TIMEOUT_MS = 15000;
-const uint32_t WIFI_RETRY_INTERVAL_MS = 60000;   // stored network, e.g. router boots slower than the robot
+const uint32_t WIFI_RETRY_INTERVAL_MS = 20000;   // stored network, e.g. router boots slower than the robot
 Preferences preferences;             // stores the home network on the chip
 const uint32_t WIFI_SETUP_START_DELAY_MS = 300;  // let the HTTP response flush before the AP channel may hop
 

@@ -9,7 +9,7 @@ import { deployEditor, deployFirmware, login, readRobotPassword } from './deploy
 import { readFirmwareBuildId } from './firmware-image.mjs';
 
 const { values } = parseArgs({ options: { robot: { type: 'string', default: 'http://spider-robot.local' } } });
-const robotUrl = values.robot;
+let robotUrl = values.robot;
 const password = await readRobotPassword();
 const firmware = await readFile(new URL('../build/firmware.bin', import.meta.url));
 const crashingFirmware = await readFile(new URL('../build/broken-crash.bin', import.meta.url));
@@ -92,8 +92,17 @@ const checks = {
   async 'Abgebrochener Editor-Upload, zweiter Versuch gelingt'() {
     await uploadPartly('PUT', '/api/editor-files/app.js.gz', Buffer.alloc(20_000));
     await deployEditor(robotUrl, headers);
-    const page = await (await fetch(robotUrl, { signal: AbortSignal.timeout(10_000) })).text();
-    assert(page.includes('id="stop"'), 'Editor wird nicht ausgeliefert');
+    const page = await fetch(values.robot, { signal: AbortSignal.timeout(10_000) });
+    assert((await page.text()).includes('id="stop"'), 'Editor wird nicht ausgeliefert');
+    assert(!page.url.includes('.local'), 'Startseite leitet nicht auf die IP-Adresse um');
+  },
+  async 'Falsches WLAN-Passwort: Der Roboter kehrt ins gespeicherte Heimnetz zurück'() {
+    const { savedSsid } = await (await call('GET', '/api/wifi')).json();
+    assert(savedSsid, 'Es ist kein Heimnetz gespeichert');
+    assert((await call('PUT', '/api/wifi', { ssid: savedSsid, password: 'absichtlich-falsch' })).status === 202, 'abgelehnt');
+    await sleep(3000);
+    assert(!await getStatus().catch(() => null), 'Roboter hat die Verbindung nicht getrennt');
+    await waitForStatus((status) => status.networkConnected, 90_000);
   },
   async 'Stopp hält eine laufende Bewegung an'() {
     await call('POST', '/api/command', { command: 'dance' });
@@ -101,7 +110,9 @@ const checks = {
     await sleep(700);
     const before = performance.now();
     await call('POST', '/api/stop');
-    console.log(`  Antwort auf Stopp nach ${Math.round(performance.now() - before)} ms`);
+    const duration = Math.round(performance.now() - before);
+    console.log(`  Antwort auf Stopp nach ${duration} ms`);
+    assert(duration < 500, 'Stopp ist zu langsam');
     const { angles, currentCommand } = await getStatus();
     await sleep(1500);
     assert(currentCommand === '', 'Bewegung läuft noch');
@@ -109,6 +120,9 @@ const checks = {
   },
 };
 
+// Ab hier die IP-Adresse: Windows sucht .local-Namen immer wieder neu, das verfälscht die Zeiten.
+const { networkIP } = await getStatus();
+if (networkIP) robotUrl = `http://${networkIP}`;
 headers = await login(robotUrl, password);
 for (const [name, check] of Object.entries(checks)) {
   try {
