@@ -1,6 +1,6 @@
 # ADR-001: Bewegungen sind Daten, kein Programmcode
 
-Status: vorgeschlagen · Datum: 2026-12-19
+Status: angenommen · Datum: 2026-12-19
 
 ## Ausgangslage
 

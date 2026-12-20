@@ -1,6 +1,6 @@
 # ADR-002: Der Editor liegt auf dem Chip, ohne Übersetzungsschritt
 
-Status: vorgeschlagen · Datum: 2026-12-19
+Status: angenommen · Datum: 2026-12-19
 
 ## Ausgangslage
 

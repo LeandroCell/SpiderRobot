@@ -1,6 +1,6 @@
 # ADR-003: Anmeldung mit Passwort und Token über HTTP
 
-Status: vorgeschlagen · Datum: 2026-12-19
+Status: angenommen · Datum: 2026-12-19
 
 ## Ausgangslage
 

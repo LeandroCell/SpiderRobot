@@ -1,0 +1,11 @@
+{
+  "name": "spider-robot",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=26" },
+  "scripts": {
+    "setup": "node tools/setup.mjs",
+    "test": "node --test \"editor/test/*.test.js\" \"tools/test/*.test.js\"",
+    "check": "npm test"
+  }
+}

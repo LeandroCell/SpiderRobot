@@ -1,0 +1,8 @@
+SpiderRobot
+
+Dieses Projekt enthält Code aus Sesame Robot
+(https://github.com/dorianborian/sesame-robot, Commit 50774c3cc4a23254302619ba2808075e21ee5eec),
+lizenziert unter der Apache License 2.0, siehe LICENSE.
+
+Übernommen wurden die Dateien in firmware/spider-robot/. Geänderte Dateien tragen am Anfang einen
+Hinweis. Die unveränderte Fassung steht im Commit "Import Sesame firmware unchanged".

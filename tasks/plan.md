@@ -2,7 +2,7 @@
 
 Quelle: [SPEC.md](../SPEC.md) · Aufgaben: [todo.md](todo.md) · Entscheidungen: [docs/decisions](../docs/decisions)
 
-Status: Entwurf, wartet auf Freigabe
+Status: freigegeben am 2026-12-20
 
 ## Überblick
 

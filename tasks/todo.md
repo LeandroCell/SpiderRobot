@@ -5,7 +5,7 @@ Für jede Aufgabe gilt: Tests zuerst, `npm run check` grün, Änderungen gelesen
 
 ## Gerüst
 
-- [ ] **T1 Werkzeuge und Projektstruktur**
+- [x] **T1 Werkzeuge und Projektstruktur**
   - Fertig: Node 26 installiert. `npm test` und `npm run check` laufen, Lizenz und Sesame-Hinweise liegen im Repo.
   - Prüfen: `npm run check`
 - [ ] **T2 Sesame-Firmware übernehmen und bauen**
