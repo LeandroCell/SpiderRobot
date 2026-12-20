@@ -84,7 +84,8 @@ Stopp-Sperre. Das ist die einzige Stelle, durch die alle Servo-Befehle laufen.
 | `POST /api/playback` | Bewegung starten, eigene oder von Sesame | ja |
 | `GET`/`PUT`/`DELETE /api/faces/{id}` | wie bei Bewegungen | ja |
 | `GET`/`PUT /api/settings` | Servo-Pause, Bildrate | ja |
-| `GET`/`PUT /api/wifi` | Netz anzeigen (ohne Passwort) und setzen | ja |
+| `GET`/`PUT`/`DELETE /api/wifi` | Netz anzeigen (ohne Passwort), setzen, vergessen | ja |
+| `GET /api/wifi/scan` | Netze in der Nähe | ja |
 | `PUT /api/editor-files/{name}` | Editor aktualisieren | ja |
 | `POST /api/firmware` | Firmware aktualisieren | ja |
 

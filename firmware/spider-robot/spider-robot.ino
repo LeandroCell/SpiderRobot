@@ -7,7 +7,9 @@
 #include <ESP32Servo.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
+#include <Preferences.h>
 #include "face-bitmaps.h"
+#include "servo-control.h"
 #include "movement-sequences.h"
 #include "captive-portal.h"
 
@@ -23,13 +25,6 @@
 #define AP_SSID  "SpiderRobot"
 #define AP_PASS  AP_PASSWORD // from secrets.h
 static_assert(sizeof(AP_PASS) > 12, "AP_PASSWORD must have at least 12 characters");
-
-// --- Station Mode Configuration (Optional) ---
-// Set these to connect to your home/office WiFi network
-// Leave NETWORK_SSID empty to disable station mode
-#define NETWORK_SSID ""  // Your WiFi network name
-#define NETWORK_PASS ""  // Your WiFi password
-#define ENABLE_NETWORK_MODE false  // Set to true to enable network connection attempts
 
 #define SCREEN_WIDTH 128
 #define SCREEN_HEIGHT 64
@@ -94,11 +89,14 @@ enum WifiSetupState { WIFI_SETUP_IDLE, WIFI_SETUP_QUEUED, WIFI_SETUP_CONNECTING 
 WifiSetupState wifiSetupState = WIFI_SETUP_IDLE;
 String wifiSetupSsid = "";
 String wifiSetupPass = "";
+bool wifiSetupFromUser = false;      // only networks entered by the user are stored after success
 String wifiSetupError = "";          // result of the last finished attempt ("" = none/success)
 unsigned long wifiSetupQueuedMs = 0;
 unsigned long wifiSetupStartMs = 0;
 bool wifiRestoreApOnly = false;      // drop the station iface again after an AP-only scan
 const uint32_t WIFI_CONNECT_TIMEOUT_MS = 15000;
+const uint32_t WIFI_RETRY_INTERVAL_MS = 60000;   // stored network, e.g. router boots slower than the robot
+Preferences preferences;             // stores the home network on the chip
 const uint32_t WIFI_SETUP_START_DELAY_MS = 300;  // let the HTTP response flush before the AP channel may hop
 
 // Servo Pins for Distro Board
@@ -206,29 +204,25 @@ const FaceFpsEntry faceFpsEntries[] = {
 
 
 // Prototypes
-void setServoAngle(uint8_t channel, int angle);
+void queueWifiSetup(const String& ssid, const String& pass, bool fromUser);
+void confirmFirmware();
+String firmwareBuildId();
 void updateFaceBitmap(const unsigned char* bitmap);
 void setFace(const String& faceName);
 void setFaceMode(FaceAnimMode mode);
 void setFaceWithMode(const String& faceName, FaceAnimMode mode);
 void updateAnimatedFace();
-void delayWithFace(unsigned long ms);
 void enterIdle();
 void exitIdle();
 void updateIdleBlink();
 int getFaceFpsForName(const String& faceName);
-bool pressingCheck(String cmd, int ms);
 void handleGetSettings();
 void handleSetSettings();
 void handleGetStatus();
-void handleApiCommand();
 void updateWifiInfoScroll();
 void recordInput();
-bool connectToWifi(const String& ssid, const String& pass, uint32_t timeoutMs = 10000);
 void handleWifiScan();
-void handleWifiConnect();
 void handleWifiStatus();
-void handleNotFound();
 String jsonEscape(const String& s);
 bool startMdns();
 void announceNetwork(const String& ssid);
@@ -256,7 +250,7 @@ void handleCommandWeb() {
     server.send(200, "text/plain", "OK");
   } 
   else if (server.hasArg("stop")) {
-    currentCommand = "";
+    stopMotion();
     recordInput();
     server.send(200, "text/plain", "OK");
   }
@@ -265,11 +259,11 @@ void handleCommandWeb() {
     int servoIdx = servoNameToIndex(server.arg("motor"));
     int angle = server.arg("value").toInt();
     if (motorNum >= 1 && motorNum <= 8 && angle >= 0 && angle <= 180) {
-      setServoAngle(motorNum - 1, angle); // Convert 1-based to 0-based index
+      writeServo(motorNum - 1, angle); // Convert 1-based to 0-based index
       recordInput();
       server.send(200, "text/plain", "OK");
     } else if (servoIdx != -1 && angle >= 0 && angle <= 180) {
-      setServoAngle(servoIdx, angle);
+      writeServo(servoIdx, angle);
       recordInput();
       server.send(200, "text/plain", "OK");
     } else {
@@ -292,17 +286,19 @@ void handleGetSettings() {
 }
 
 void handleSetSettings() {
-  if (server.hasArg("frameDelay")) frameDelay = server.arg("frameDelay").toInt();
+  if (server.hasArg("frameDelay")) frameDelay = constrain(server.arg("frameDelay").toInt(), 1L, 10000L);
   if (server.hasArg("walkCycles")) walkCycles = server.arg("walkCycles").toInt();
-  if (server.hasArg("motorCurrentDelay")) motorCurrentDelay = server.arg("motorCurrentDelay").toInt();
+  if (server.hasArg("motorCurrentDelay")) motorCurrentDelay = constrain(server.arg("motorCurrentDelay").toInt(), 20L, 1000L);
   if (server.hasArg("faceFps")) faceFps = (int)max(1L, server.arg("faceFps").toInt());
   server.send(200, "text/plain", "OK");
 }
 
 // API endpoint for network clients to get robot status
 void handleGetStatus() {
+  confirmFirmware();
   String json = "{";
   json += "\"firmwareVersion\":\"" FIRMWARE_VERSION "\",";
+  json += "\"buildId\":\"" + firmwareBuildId() + "\",";
   json += "\"freeHeapBytes\":" + String(ESP.getFreeHeap()) + ",";
   json += "\"angles\":[";
   for (int i = 0; i < 8; i++) {
@@ -319,93 +315,6 @@ void handleGetStatus() {
   }
   json += "}";
   server.send(200, "application/json", json);
-}
-
-// API endpoint for network clients to send commands (JSON-based)
-void handleApiCommand() {
-  if (server.method() != HTTP_POST) {
-    server.send(405, "application/json", "{\"error\":\"Method not allowed\"}");
-    return;
-  }
-  
-  String body = server.arg("plain");
-  
-  Serial.println("API Command received:");
-  Serial.println(body);
-  
-  // Check for face-only command (no movement)
-  int faceOnlyStart = body.indexOf("\"face\":\"");
-  if (faceOnlyStart == -1) {
-    faceOnlyStart = body.indexOf("\"face\": \"");
-  }
-  
-  // If we have a face but no command field, it's face-only
-  bool faceOnly = (faceOnlyStart > 0 && body.indexOf("\"command\":") == -1 && body.indexOf("\"command\": ") == -1);
-  
-  String command = "";
-  String face = "";
-  
-  // Parse face
-  if (faceOnlyStart > 0) {
-    faceOnlyStart = body.indexOf("\"", faceOnlyStart + 6) + 1;
-    int faceEnd = body.indexOf("\"", faceOnlyStart);
-    if (faceEnd > faceOnlyStart) {
-      face = body.substring(faceOnlyStart, faceEnd);
-      Serial.print("Parsed face: ");
-      Serial.println(face);
-    }
-  }
-  
-  // Parse command (if not face-only)
-  if (!faceOnly) {
-    int cmdStart = body.indexOf("\"command\":\"");
-    if (cmdStart == -1) {
-      cmdStart = body.indexOf("\"command\": \"");
-    }
-    
-    if (cmdStart == -1) {
-      Serial.println("Error: command field not found");
-      server.send(400, "application/json", "{\"error\":\"Missing command field\"}");
-      return;
-    }
-    
-    cmdStart = body.indexOf("\"", cmdStart + 10) + 1;
-    int cmdEnd = body.indexOf("\"", cmdStart);
-    
-    if (cmdEnd <= cmdStart) {
-      Serial.println("Error: invalid command format");
-      server.send(400, "application/json", "{\"error\":\"Invalid command format\"}");
-      return;
-    }
-    
-    command = body.substring(cmdStart, cmdEnd);
-    Serial.print("Parsed command: ");
-    Serial.println(command);
-  }
-  
-  // Set face if provided
-  if (face.length() > 0) {
-    setFace(face);
-  }
-  
-  // If face-only, just acknowledge
-  if (faceOnly) {
-    recordInput();
-    server.send(200, "application/json", "{\"status\":\"ok\",\"message\":\"Face updated\"}");
-    return;
-  }
-  
-  // Execute command
-  if (command == "stop") {
-    currentCommand = "";
-    recordInput();
-    server.send(200, "application/json", "{\"status\":\"ok\",\"message\":\"Command stopped\"}");
-  } else {
-    currentCommand = command;
-    recordInput();
-    exitIdle();
-    server.send(200, "application/json", "{\"status\":\"ok\",\"message\":\"Command executed\"}");
-  }
 }
 
 // Escape a string for embedding in a JSON string literal. Handles backslash,
@@ -466,40 +375,22 @@ void showWifiInfoNow() {
   showingWifiInfo = false;           // let updateWifiInfoScroll re-init scroll state
 }
 
-// Blocking connect for the BOOT path only (the web server isn't running yet,
-// so waiting here is harmless). Keeps the SoftAP alive via WIFI_AP_STA.
-// Fast-fails on terminal states (wrong password / SSID not found) and stops
-// background retries on failure. The web path uses updateWifiSetup() instead.
-bool connectToWifi(const String& ssid, const String& pass, uint32_t timeoutMs) {
-  if (ssid.length() == 0) return false;
+// Start a connect attempt; updateWifiSetup() does the work.
+void queueWifiSetup(const String& ssid, const String& pass, bool fromUser) {
+  wifiSetupSsid = ssid;
+  wifiSetupPass = pass;
+  wifiSetupFromUser = fromUser;
+  wifiSetupError = "";
+  wifiSetupQueuedMs = millis();
+  wifiSetupState = WIFI_SETUP_QUEUED;
+  wifiRestoreApOnly = false;  // an explicit connect supersedes scan cleanup
+}
 
-  Serial.println("Connecting to WiFi network: " + ssid);
-  WiFi.mode(WIFI_AP_STA);                 // keep AP up alongside station
-  WiFi.setHostname(deviceHostname.c_str());
-  WiFi.begin(ssid.c_str(), pass.c_str());
-
-  unsigned long start = millis();
-  while ((millis() - start) < timeoutMs) {
-    wl_status_t st = WiFi.status();
-    if (st == WL_CONNECTED) break;
-    // Terminal states — waiting longer won't help.
-    if ((millis() - start) > 1000 && (st == WL_CONNECT_FAILED || st == WL_NO_SSID_AVAIL)) break;
-    delay(250);
-    Serial.print(".");
-  }
-  Serial.println();
-
-  if (WiFi.status() != WL_CONNECTED) {
-    Serial.println("WiFi connect failed.");
-    WiFi.disconnect();  // stop the driver retrying bad credentials in the background
-    return false;
-  }
-
-  networkConnected = true;
-  networkIP = WiFi.localIP();
-  Serial.print("Connected! IP: ");
-  Serial.println(networkIP);
-  return true;
+// Nobody must be on the robot's own WiFi: each attempt briefly drops its clients.
+void retryStoredWifi() {
+  if (networkConnected || WiFi.softAPgetStationNum() > 0 || WiFi.scanComplete() == WIFI_SCAN_RUNNING) return;
+  const String ssid = preferences.getString("ssid", "");
+  if (ssid != "") queueWifiSetup(ssid, preferences.getString("password", ""), false);
 }
 
 // Finish a web-initiated connect attempt (success or failure).
@@ -528,6 +419,10 @@ void updateWifiSetup() {
         }
       }
     }
+    if (millis() - wifiSetupStartMs >= WIFI_RETRY_INTERVAL_MS) {
+      wifiSetupStartMs = millis();
+      retryStoredWifi();
+    }
     return;
   }
 
@@ -552,6 +447,10 @@ void updateWifiSetup() {
     Serial.println("Connected! IP: " + networkIP.toString());
     announceNetwork(wifiSetupSsid);
     showWifiInfoNow();
+    if (wifiSetupFromUser) {
+      preferences.putString("ssid", wifiSetupSsid);
+      preferences.putString("password", wifiSetupPass);
+    }
     finishWifiSetup("");
     return;
   }
@@ -613,39 +512,13 @@ void handleWifiScan() {
   server.send(200, "application/json", json);
 }
 
-// POST /api/wifi/connect (form: ssid, password) -> {"success":true,"pending":true}.
-// The attempt itself runs from loop() (updateWifiSetup) so this handler never
-// blocks; the UI polls /api/wifi/status for the outcome.
-void handleWifiConnect() {
-  if (server.method() != HTTP_POST) {
-    server.send(405, "application/json", "{\"success\":false,\"error\":\"Method not allowed\"}");
-    return;
-  }
-  String ssid = server.arg("ssid");
-  if (ssid.length() == 0) {
-    server.send(400, "application/json", "{\"success\":false,\"error\":\"SSID required\"}");
-    return;
-  }
-  if (wifiSetupState != WIFI_SETUP_IDLE) {
-    server.send(409, "application/json", "{\"success\":false,\"error\":\"Connection attempt already in progress\"}");
-    return;
-  }
-
-  wifiSetupSsid = ssid;
-  wifiSetupPass = server.arg("password");
-  wifiSetupError = "";
-  wifiSetupQueuedMs = millis();
-  wifiSetupState = WIFI_SETUP_QUEUED;
-  wifiRestoreApOnly = false;  // an explicit connect supersedes scan cleanup
-  server.send(200, "application/json", "{\"success\":true,\"pending\":true}");
-}
-
-// GET /api/wifi/status -> station state for the Settings panel, including
+// GET /api/wifi -> station state for the Settings panel, including
 // in-progress attempts and the last error so the UI can poll for the result.
 void handleWifiStatus() {
   bool connected = (WiFi.status() == WL_CONNECTED);
   String json = "{\"connected\":" + String(connected ? "true" : "false");
   json += ",\"connecting\":" + String(wifiSetupState != WIFI_SETUP_IDLE ? "true" : "false");
+  json += ",\"savedSsid\":\"" + jsonEscape(preferences.getString("ssid", "")) + "\"";
   if (wifiSetupError.length() > 0) {
     json += ",\"lastError\":\"" + jsonEscape(wifiSetupError) + "\"";
   }
@@ -660,15 +533,8 @@ void handleWifiStatus() {
   server.send(200, "application/json", json);
 }
 
-// Unmatched routes: JSON 404 for API paths (a typo'd /api/* URL must not get
-// 200 + portal HTML), captive-portal redirect for everything else.
-void handleNotFound() {
-  if (server.uri().startsWith("/api/")) {
-    server.send(404, "application/json", "{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Nicht gefunden\"}}");
-    return;
-  }
-  handleRoot();
-}
+// ====== HTTP API ======
+#include "robot-api.h"
 
 void setup() {
   Serial.begin(115200);
@@ -691,21 +557,13 @@ void setup() {
   display.display();
 
   // --- WIFI CONFIGURATION ---
-  // Don't write credentials to NVS flash: runtime WiFi setup is session-only
-  // (see firmware/README.md), and passwords shouldn't persist silently.
+  // The WiFi driver must not store credentials on its own; we keep them in "preferences".
   WiFi.persistent(false);
+  WiFi.mode(WIFI_AP);
+  preferences.begin("wifi");
+  setupFirmwareCheck();
+  if (!LittleFS.begin(true)) Serial.println("LittleFS not available.");
 
-  // Try to connect to network first if configured
-  if (ENABLE_NETWORK_MODE && String(NETWORK_SSID).length() > 0) {
-    if (!connectToWifi(NETWORK_SSID, NETWORK_PASS)) {
-      Serial.println("Failed to connect to network. Running in AP-only mode.");
-      WiFi.mode(WIFI_AP); // Fall back to AP-only
-    }
-  } else {
-    WiFi.mode(WIFI_AP);
-    Serial.println("Network mode disabled. Running in AP-only mode.");
-  }
-  
   // --- ACCESS POINT CONFIGURATION ---
   WiFi.softAP(AP_SSID, AP_PASS);
   IPAddress myIP = WiFi.softAPIP();
@@ -713,13 +571,8 @@ void setup() {
   Serial.print("AP Created. IP: ");
   Serial.println(myIP);
 
-  // Build WiFi info text for scrolling + start mDNS responder
-  if (networkConnected) {
-    announceNetwork(NETWORK_SSID);
-  } else {
-    setApOnlyInfoText();
-    startMdns();
-  }
+  setApOnlyInfoText();
+  startMdns();
 
   // Initialize input tracking
   lastInputTime = millis();
@@ -730,27 +583,10 @@ void setup() {
   // This redirects ALL domain requests to the ESP32's IP
   dnsServer.start(DNS_PORT, "*", myIP);
 
-  // Web Server Routes
-  server.on("/", handleRoot);
-  server.on("/cmd", handleCommandWeb);
-  server.on("/getSettings", handleGetSettings);
-  server.on("/setSettings", handleSetSettings);
-  
-  // API endpoints for network communication
-  server.on("/api/status", handleGetStatus);
-  server.on("/api/command", handleApiCommand);
-
-  // WiFi provisioning endpoints (runtime network setup from the web UI)
-  server.on("/api/wifi/scan", handleWifiScan);
-  server.on("/api/wifi/connect", handleWifiConnect);
-  server.on("/api/wifi/status", handleWifiStatus);
-  
-  // Catch-all route for captive portal
-  // This ensures any URL redirects to the controller page
-  // (except /api/* paths, which get a JSON 404 — see handleNotFound)
-  server.onNotFound(handleNotFound);
-  
+  registerRoutes();
   server.begin();
+  const String storedSsid = preferences.getString("ssid", "");
+  if (storedSsid != "") queueWifiSetup(storedSsid, preferences.getString("password", ""), false);
 
   // PWM Init
   ESP32PWM::allocateTimer(0);
@@ -772,16 +608,13 @@ void setup() {
 }
 
 void loop() {
-  // Process DNS requests for captive portal
-  dnsServer.processNextRequest();
-  
-  server.handleClient();
+  serviceRobot();
   updateWifiSetup();
-  updateAnimatedFace();
   updateIdleBlink();
   updateWifiInfoScroll();
 
   if (currentCommand != "") {
+    allowMotion();
     String cmd = currentCommand;
     if (cmd == "forward") runWalkPose();
     else if (cmd == "backward") runWalkBackward();
@@ -802,6 +635,7 @@ void loop() {
     else if (cmd == "shrug") runShrugPose();
     else if (cmd == "dead") runDeadPose();
     else if (cmd == "crab") runCrabPose();
+    else currentCommand = "";
   }
   
   // Serial CLI for debugging (can be used to diagnose servo position issues and wiring)
@@ -813,6 +647,7 @@ void loop() {
       if (buffer_pos > 0) {
         command_buffer[buffer_pos] = '\0';
         int motorNum, angle;
+        allowMotion();
         recordInput();
         if(strcmp(command_buffer, "run walk") == 0 || strcmp(command_buffer, "rn wf") == 0) { currentCommand = "forward"; runWalkPose(); currentCommand = ""; }
         else if(strcmp(command_buffer, "rn wb") == 0) { currentCommand = "backward"; runWalkBackward(); currentCommand = ""; }
@@ -1014,16 +849,6 @@ void updateAnimatedFace() {
   }
 }
 
-void delayWithFace(unsigned long ms) {
-  unsigned long start = millis();
-  while (millis() - start < ms) {
-    updateAnimatedFace();
-    server.handleClient();
-    dnsServer.processNextRequest();
-    delay(5);
-  }
-}
-
 void scheduleNextIdleBlink(unsigned long minMs, unsigned long maxMs) {
   unsigned long now = millis();
   unsigned long interval = (unsigned long)random(minMs, maxMs);
@@ -1070,28 +895,17 @@ void updateIdleBlink() {
 }
 
 // ====== HELPERS ======
-void setServoAngle(uint8_t channel, int angle) { 
-  if (channel < 8) {
-    int adjustedAngle = constrain(angle + servoSubtrim[channel], 0, 180);
-    servos[channel].write(adjustedAngle);
-    commandedAngles[channel] = constrain(angle, 0, 180);
-    delayWithFace(motorCurrentDelay);
-  }
+void writeServo(uint8_t channel, int angle) {
+  servos[channel].write(constrain(angle + servoSubtrim[channel], 0, 180));
+  commandedAngles[channel] = constrain(angle, 0, 180);
 }
 
-bool pressingCheck(String cmd, int ms) {
-  unsigned long start = millis();
-  while (millis() - start < ms) {
-    server.handleClient();
-    dnsServer.processNextRequest();
-    updateAnimatedFace();
-    if (currentCommand != cmd) {
-      runStandPose(1);
-      return false;
-    }
-    yield();
-  }
-  return true;
+void serviceRobot() {
+  server.handleClient();
+  dnsServer.processNextRequest();
+  updateAnimatedFace();
+  updateFirmwareCheck();
+  delay(1);
 }
 
 void recordInput() {

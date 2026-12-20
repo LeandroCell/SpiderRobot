@@ -12,9 +12,19 @@
   <body>
     <main>
       <header>
-        <h1>SpiderRobot</h1>
-        <p id="connection" role="status">Verbindung wird aufgebaut</p>
+        <div>
+          <h1>SpiderRobot</h1>
+          <p id="connection" role="status">Verbindung wird aufgebaut</p>
+        </div>
+        <button id="stop" type="button">Stopp</button>
+        <p id="message" role="alert"></p>
       </header>
+      <form id="login" hidden>
+        <h2>Anmelden</h2>
+        <p>Das Passwort steht in <code>firmware/spider-robot/secrets.h</code> als <code>ROBOT_PASSWORD</code>. Anhalten geht auch ohne Anmeldung.</p>
+        <label>Passwort <input name="password" type="password" autocomplete="current-password" required></label>
+        <button type="submit">Anmelden</button>
+      </form>
       <dl>
         <div><dt>Firmware</dt><dd id="firmware-version">–</dd></div>
         <div><dt>Bewegung</dt><dd id="current-command">–</dd></div>
@@ -24,6 +34,19 @@
         <thead><tr><th scope="col">Servo</th><th scope="col">Winkel</th></tr></thead>
         <tbody id="angles"></tbody>
       </table>
+      <section id="wifi" aria-labelledby="wifi-title" hidden>
+        <h2 id="wifi-title">Heimnetz</h2>
+        <p id="wifi-state" role="status"></p>
+        <form>
+          <label>Name des WLANs <input name="ssid" list="wifi-networks" maxlength="32" autocomplete="off" autocapitalize="none" required></label>
+          <datalist id="wifi-networks"></datalist>
+          <label>WLAN-Passwort <input name="password" type="password" minlength="8" maxlength="63" autocomplete="off"></label>
+          <div class="actions">
+            <button type="submit">Verbinden</button>
+            <button id="wifi-forget" type="button" class="quiet" hidden>Heimnetz löschen</button>
+          </div>
+        </form>
+      </section>
     </main>
   </body>
 </html>

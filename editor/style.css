@@ -6,6 +6,8 @@
   --hairline: rgb(23 23 23 / 8%);
   --accent: #1f6b4f;
   --danger: #c62828;
+  --on-color: #ffffff;
+  --field-border: #8a8a8a;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -17,6 +19,8 @@
     --hairline: rgb(237 237 237 / 8%);
     --accent: #7cc9a6;
     --danger: #f2777a;
+    --on-color: #141415;
+    --field-border: #77777c;
   }
 }
 
@@ -40,10 +44,121 @@ main {
   gap: 24px;
 }
 
+[hidden] {
+  display: none !important;
+}
+
+header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 0;
+  background: var(--page);
+}
+
 h1 {
   font-size: 1.75rem;
   font-weight: 500;
   line-height: 1.15;
+}
+
+h2 {
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+button,
+input {
+  min-height: 44px;
+  border-radius: 8px;
+  font: inherit;
+}
+
+button {
+  padding: 8px 16px;
+  border: 1px solid transparent;
+  background: var(--accent);
+  color: var(--on-color);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+button:hover:enabled {
+  filter: brightness(0.92);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button.quiet {
+  border-color: var(--field-border);
+  background: transparent;
+  color: var(--text);
+}
+
+#stop {
+  min-width: 96px;
+  background: var(--danger);
+}
+
+input {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--field-border);
+  background: var(--page);
+  color: var(--text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+label {
+  display: grid;
+  gap: 4px;
+}
+
+#login,
+#wifi,
+#wifi form {
+  display: grid;
+  gap: 16px;
+}
+
+#login,
+#wifi {
+  padding: 16px;
+  background: var(--card);
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+}
+
+#login > button {
+  justify-self: start;
+}
+
+#login p,
+#wifi-state {
+  color: var(--text-secondary);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#message {
+  flex-basis: 100%;
 }
 
 #connection {

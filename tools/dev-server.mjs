@@ -4,7 +4,7 @@ import { extname, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { createFakeRobot } from './fake-robot.mjs';
+import { createFakeRobot, FAKE_PASSWORD } from './fake-robot.mjs';
 
 const EDITOR_DIR = fileURLToPath(new URL('../editor', import.meta.url));
 const CONTENT_TYPES = {
@@ -62,6 +62,6 @@ if (import.meta.main) {
     options: { port: { type: 'string', default: '8080' }, robot: { type: 'string' } },
   });
   createDevServer({ robotUrl: values.robot }).listen(Number(values.port), '127.0.0.1', () => {
-    console.log(`Editor: http://127.0.0.1:${values.port}  Roboter: ${values.robot ?? 'simuliert'}`);
+    console.log(`Editor: http://127.0.0.1:${values.port}  Roboter: ${values.robot ?? `simuliert, Passwort ${FAKE_PASSWORD}`}`);
   });
 }

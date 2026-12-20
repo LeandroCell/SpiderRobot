@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, login, test } from './robot-test.js';
 
 test('shows the status of the simulated robot', async ({ page }) => {
   const errors = [];
@@ -7,7 +7,7 @@ test('shows the status of the simulated robot', async ({ page }) => {
 
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: 'SpiderRobot' })).toBeVisible();
-  await expect(page.getByRole('status')).toHaveText('Verbunden');
+  await expect(page.locator('#connection')).toHaveText('Verbunden');
   await expect(page.getByText('0.1.0')).toBeVisible();
   await expect(page.getByRole('row')).toHaveCount(9);
   expect(errors).toEqual([]);
@@ -15,18 +15,19 @@ test('shows the status of the simulated robot', async ({ page }) => {
 
 test('reports a lost connection and recovers on its own', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('status')).toHaveText('Verbunden');
+  await expect(page.locator('#connection')).toHaveText('Verbunden');
   await page.route('**/api/status', (route) => route.abort());
-  await expect(page.getByRole('status')).toContainText('Keine Verbindung');
+  await expect(page.locator('#connection')).toContainText('Keine Verbindung');
   await page.unroute('**/api/status');
-  await expect(page.getByRole('status')).toHaveText('Verbunden');
+  await expect(page.locator('#connection')).toHaveText('Verbunden');
 });
 
 test('fits the narrowest phone at double text size', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/');
+  await login(page);
   await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
-  await expect(page.getByRole('status')).toHaveText('Verbunden');
+  await expect(page.locator('#connection')).toHaveText('Verbunden');
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
@@ -58,5 +59,5 @@ test('does not show old values as current after the connection is lost', async (
 test('points to the firmware when the answer does not fit', async ({ page }) => {
   await page.route('**/api/status', (route) => route.fulfill({ json: { currentCommand: '' } }));
   await page.goto('/');
-  await expect(page.getByRole('status')).toContainText('Firmware');
+  await expect(page.locator('#connection')).toContainText('Firmware');
 });

@@ -2,7 +2,8 @@
 
 Software für einen vierbeinigen Laufroboter mit Lolin S2 Mini, aufbauend auf
 [Sesame Robot](https://github.com/dorianborian/sesame-robot). Ziel: eigene Bewegungen und Gesichter im
-Browser gestalten und per WLAN laden. Stand: Das Gerüst steht, der Editor folgt.
+Browser gestalten und per WLAN laden. Stand: Anmeldung, Stopp, Heimnetz und Updates
+per WLAN sind gebaut, der Bewegungs-Editor folgt.
 
 ## Loslegen
 
@@ -26,7 +27,25 @@ npm run dev -- --robot http://192.168.4.1
 3. Bauen: `npm run build:fw`
 4. `build/firmware-usb.bin` mit [esptool-js](https://espressif.github.io/esptool-js/) an Adresse `0x0` flashen.
 
-`build/firmware-usb.bin` enthält die Passwörter. Nicht weitergeben.
+Das ist nur beim ersten Mal nötig. Beide Dateien in `build/` enthalten die Passwörter. Nicht weitergeben.
+
+## Roboter einrichten und aktualisieren
+
+1. Mit dem WLAN `SpiderRobot` verbinden. Das Passwort steht als `AP_PASSWORD` in `secrets.h`.
+2. Editor laden: `npm run deploy -- --robot http://192.168.4.1`
+3. http://192.168.4.1 öffnen, mit `ROBOT_PASSWORD` anmelden und das Heimnetz eintragen.
+
+Danach ist der Roboter im Heimnetz unter http://spider-robot.local erreichbar:
+
+```text
+npm run deploy                   Editor aktualisieren
+npm run deploy -- --firmware     Firmware aktualisieren, vorher npm run build:fw
+```
+
+Startet neue Firmware nicht richtig oder meldet sich niemand bei ihr, kehrt der Roboter nach spätestens
+5 Minuten von selbst zur alten zurück. Die Steuerseite von Sesame liegt unter `/classic`.
+
+Der Roboter gehört nur ins eigene Netz. Nie im Router für das Internet freigeben.
 
 ## Befehle
 
@@ -34,6 +53,7 @@ npm run dev -- --robot http://192.168.4.1
 |---|---|
 | `npm test` | schnelle Tests |
 | `npm run test:e2e` | Browser-Tests |
+| `npm run test:robot` | Schnittstelle am echten Roboter prüfen, Adresse in `ROBOT_URL` |
 | `npm run build:fw` | Firmware bauen |
 | `npm run check` | alles zusammen |
 

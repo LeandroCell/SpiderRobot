@@ -19,4 +19,4 @@ fi
 
 arduino-cli core update-index
 arduino-cli core install esp32:esp32@3.3.13
-arduino-cli lib install "ESP32Servo@3.0.9" "Adafruit SSD1306@2.5.18" "Adafruit GFX Library@2.0.1" "Adafruit BusIO@1.17.4"
+arduino-cli lib install "ESP32Servo@3.0.9" "Adafruit SSD1306@2.5.18" "Adafruit GFX Library@2.0.1" "Adafruit BusIO@1.17.4" "ArduinoJson@7.4.3"

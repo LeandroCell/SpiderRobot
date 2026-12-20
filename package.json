@@ -8,9 +8,13 @@
   "scripts": {
     "setup": "node tools/setup.mjs",
     "dev": "node tools/dev-server.mjs",
-    "test": "node --test \"editor/test/*.test.js\" \"tools/test/*.test.js\"",
+    "test": "npm run test:js && npm run test:fw",
+    "test:js": "node --test \"editor/test/*.test.js\" \"tools/test/*.test.js\"",
+    "test:fw": "node tools/in-linux.mjs tools/test-firmware.sh",
     "test:e2e": "playwright test",
-    "build:fw": "node tools/build-firmware.mjs",
+    "test:robot": "node --test tools/test/robot-contract.test.js",
+    "build:fw": "node tools/in-linux.mjs tools/build-firmware.sh",
+    "deploy": "node tools/deploy.mjs",
     "check": "npm test && npm run test:e2e && npm run build:fw"
   },
   "devDependencies": {

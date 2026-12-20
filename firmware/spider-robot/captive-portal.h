@@ -1,3 +1,4 @@
+// Teil von SpiderRobot. Geändert gegenüber Sesame Robot (Apache 2.0), siehe NOTICE.
 #pragma once
 
 #include <Arduino.h>
@@ -419,6 +420,16 @@ const char index_html[] PROGMEM = R"rawliteral(
     </div>
   </div>
 
+  <!-- Only as tall as needed: the stop button below must stay reachable. -->
+  <form id="loginPanel" class="settings-panel" style="z-index:200;height:auto" onsubmit="login(event)">
+    <div class="settings-content">
+      <h3>Login</h3>
+      <input type="password" id="loginPassword" placeholder="Robot password" autocomplete="current-password" required>
+      <button type="submit">Login</button>
+      <div id="loginResult" role="alert"></div>
+    </div>
+  </form>
+
   <div id="settingsPanel" class="settings-panel">
     <div class="settings-content">
       <h3>Settings</h3>
@@ -601,6 +612,33 @@ function incrementQueue() {
   }, 1000);
 }
 
+// SpiderRobot: everything except stop needs a login.
+async function robotFetch(url, options) {
+  const headers = { Authorization: 'Bearer ' + sessionStorage.getItem('robotToken') };
+  const response = await fetch(url, Object.assign({ headers: headers }, options));
+  if (response.status !== 401) return response;
+  document.getElementById('loginPanel').style.display = 'block';
+  document.getElementById('loginPassword').focus();
+  throw new Error('login required');
+}
+
+async function login(event) {
+  event.preventDefault();
+  const field = document.getElementById('loginPassword');
+  const result = document.getElementById('loginResult');
+  try {
+    const response = await fetch('/api/session', { method: 'POST', body: JSON.stringify({ password: field.value }) });
+    const answer = await response.json();
+    if (!response.ok) throw new Error(answer.error.message);
+    sessionStorage.setItem('robotToken', answer.token);
+    result.textContent = '';
+    document.getElementById('loginPanel').style.display = 'none';
+  } catch (error) {
+    result.textContent = error.message;
+  }
+  field.value = '';
+}
+
 function lockMotors(duration = 3000) {
   motorsLocked = true;
   document.getElementById('lockIndicator').classList.add('active');
@@ -621,7 +659,7 @@ function lockMotors(duration = 3000) {
 function move(dir) { 
   if (!canSendCommand()) return;
   incrementQueue();
-  fetch('/cmd?go=' + dir).catch(console.log); 
+  robotFetch('/cmd?go=' + dir).catch(console.log); 
 }
 
 function stop() { 
@@ -634,7 +672,7 @@ function pose(name) {
   if (!canSendCommand()) return;
   incrementQueue();
   lockMotors(3000);
-  fetch('/cmd?pose=' + name).catch(console.log); 
+  robotFetch('/cmd?pose=' + name).catch(console.log); 
 }
 
 function updateMotor(motorNum, value) {
@@ -642,12 +680,12 @@ function updateMotor(motorNum, value) {
   document.getElementById('m' + motorNum + 'val').textContent = value + '\u00B0';
   if (!canSendCommand()) return;
   incrementQueue();
-  fetch('/cmd?motor=' + motorNum + '&value=' + value).catch(console.log);
+  robotFetch('/cmd?motor=' + motorNum + '&value=' + value).catch(console.log);
 }
 
 function openSettings() {
   loadWifiStatus();
-  fetch('/getSettings').then(r => r.json()).then(data => {
+  robotFetch('/getSettings').then(r => r.json()).then(data => {
     document.getElementById('frameDelay').value = data.frameDelay || 100;
     document.getElementById('walkCycles').value = data.walkCycles || 10;
     document.getElementById('motorCurrentDelay').value = data.motorCurrentDelay || 20;
@@ -728,7 +766,7 @@ function saveSettings() {
   localStorage.setItem('themeColor', themeColor);
   applyTheme(themeColor);
   
-  fetch(`/setSettings?frameDelay=${fd}&walkCycles=${wc}&motorCurrentDelay=${mcd}&motorSpeed=${ms}`)
+  robotFetch(`/setSettings?frameDelay=${fd}&walkCycles=${wc}&motorCurrentDelay=${mcd}&motorSpeed=${ms}`)
     .then(() => closeSettings())
     .catch(() => closeSettings());
 }
@@ -761,7 +799,7 @@ function appendRobotAddress(parent, d) {
 }
 
 function loadWifiStatus() {
-  fetch('/api/wifi/status').then(r => r.json()).then(d => {
+  robotFetch('/api/wifi').then(r => r.json()).then(d => {
     const el = document.getElementById('wifiStatus');
     el.textContent = '';
     if (d.connected) {
@@ -791,7 +829,7 @@ function scanWifi() {
 function pollWifiScan(attempt) {
   const sel = document.getElementById('wifiSsid');
   const result = document.getElementById('wifiResult');
-  fetch('/api/wifi/scan').then(r => r.json()).then(data => {
+  robotFetch('/api/wifi/scan').then(r => r.json()).then(data => {
     if (!Array.isArray(data)) {
       if (attempt < 20) setTimeout(() => pollWifiScan(attempt + 1), 1000);
       else result.textContent = 'Scan timed out.';
@@ -836,16 +874,14 @@ function connectWifi() {
   const result = document.getElementById('wifiResult');
   if (!ssid) { result.textContent = 'Please select or enter a network.'; return; }
   result.textContent = 'Connecting to ' + ssid + '… (can take ~15s)';
-  const body = 'ssid=' + encodeURIComponent(ssid) + '&password=' + encodeURIComponent(pass);
-  fetch('/api/wifi/connect', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: body
+  robotFetch('/api/wifi', {
+    method: 'PUT',
+    body: JSON.stringify({ ssid: ssid, password: pass })
   }).then(r => r.json()).then(d => {
-    if (d.success) {
+    if (d.ok) {
       setTimeout(() => pollWifiConnect(0), 1500);
     } else {
-      result.textContent = 'Failed: ' + (d.error || 'could not start connection') + '.';
+      result.textContent = 'Failed: ' + (d.error ? d.error.message : 'could not start connection') + '.';
     }
   }).catch(() => {
     // The request may have been cut off mid-flight; the attempt is most
@@ -856,7 +892,7 @@ function connectWifi() {
 
 function pollWifiConnect(attempt) {
   const result = document.getElementById('wifiResult');
-  fetch('/api/wifi/status').then(r => r.json()).then(d => {
+  robotFetch('/api/wifi').then(r => r.json()).then(d => {
     if (d.connected) {
       result.textContent = 'Connected! Reach the robot at ';
       appendRobotAddress(result, d);

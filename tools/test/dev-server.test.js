@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { createServer, request } from 'node:http';
 import { after, test } from 'node:test';
+import { login } from '../deploy.mjs';
 import { createDevServer } from '../dev-server.mjs';
+import { FAKE_PASSWORD } from '../fake-robot.mjs';
 
 const servers = [];
 after(() => servers.forEach((server) => server.close()));
@@ -30,7 +32,7 @@ test('simulated robot reports its status in the firmware format', async () => {
   const response = await fetch(`${await listen(createDevServer())}/api/status`);
   const status = await response.json();
   assert.deepEqual(Object.keys(status).sort(), [
-    'angles', 'apIP', 'currentCommand', 'currentFace', 'firmwareVersion', 'freeHeapBytes', 'networkConnected',
+    'angles', 'apIP', 'buildId', 'currentCommand', 'currentFace', 'firmwareVersion', 'freeHeapBytes', 'networkConnected',
   ]);
   assert.equal(status.angles.length, 8);
 });
@@ -38,7 +40,8 @@ test('simulated robot reports its status in the firmware format', async () => {
 test('unknown paths answer 404, API paths as JSON error', async () => {
   const url = await listen(createDevServer());
   assert.equal((await fetch(`${url}/missing.js`)).status, 404);
-  const response = await fetch(`${url}/api/missing`);
+  const headers = await login(url, FAKE_PASSWORD);
+  const response = await fetch(`${url}/api/missing`, { headers });
   assert.equal(response.status, 404);
   assert.equal((await response.json()).error.code, 'NOT_FOUND');
 });
