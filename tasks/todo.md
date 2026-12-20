@@ -8,7 +8,7 @@ Für jede Aufgabe gilt: Tests zuerst, `npm run check` grün, Änderungen gelesen
 - [x] **T1 Werkzeuge und Projektstruktur**
   - Fertig: Node 26 installiert. `npm test` und `npm run check` laufen, Lizenz und Sesame-Hinweise liegen im Repo.
   - Prüfen: `npm run check`
-- [ ] **T2 Sesame-Firmware übernehmen und bauen**
+- [x] **T2 Sesame-Firmware übernehmen und bauen**
   - Fertig: unveränderte Kopie ist ein eigener Commit. `npm run setup` erzeugt `secrets.h`,
     ohne sie bricht der Build ab. `npm run build:fw` baut und prüft die Größe.
   - Prüfen: Build mit und ohne `secrets.h`

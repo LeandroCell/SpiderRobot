@@ -1,3 +1,4 @@
+// Teil von SpiderRobot. Geändert gegenüber Sesame Robot (Apache 2.0), siehe NOTICE.
 #include <WiFi.h>
 #include <WebServer.h>
 #include <DNSServer.h>
@@ -10,10 +11,18 @@
 #include "movement-sequences.h"
 #include "captive-portal.h"
 
+#if !__has_include("secrets.h")
+#error "secrets.h fehlt. Einmal 'npm run setup' ausführen."
+#endif
+#include "secrets.h"
+
+#define FIRMWARE_VERSION "0.1.0"
+
 // --- Access Point Configuration ---
 // This is the network the Robot will create
-#define AP_SSID  "Sesame-Controller"
-#define AP_PASS  "12345678" // Must be at least 8 characters
+#define AP_SSID  "SpiderRobot"
+#define AP_PASS  AP_PASSWORD // from secrets.h
+static_assert(sizeof(AP_PASS) > 12, "AP_PASSWORD must have at least 12 characters");
 
 // --- Station Mode Configuration (Optional) ---
 // Set these to connect to your home/office WiFi network
@@ -76,7 +85,7 @@ String wifiInfoText = "";
 // Network Mode
 bool networkConnected = false;
 IPAddress networkIP;
-String deviceHostname = "sesame-robot";
+String deviceHostname = "spider-robot";
 bool mdnsOk = false;
 
 // Runtime WiFi provisioning (web UI) — the connect attempt runs as a state
@@ -113,6 +122,9 @@ const int servoPins[8] = {1, 2, 4, 6, 8, 10, 13, 14};
 
 // Subtrim values for each servo (offset in degrees)
 int8_t servoSubtrim[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+
+// Last commanded angle per servo, -1 = not commanded since boot
+int16_t commandedAngles[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
 
 
 // Animation constants
@@ -290,8 +302,16 @@ void handleSetSettings() {
 // API endpoint for network clients to get robot status
 void handleGetStatus() {
   String json = "{";
-  json += "\"currentCommand\":\"" + currentCommand + "\",";
-  json += "\"currentFace\":\"" + currentFaceName + "\",";
+  json += "\"firmwareVersion\":\"" FIRMWARE_VERSION "\",";
+  json += "\"freeHeapBytes\":" + String(ESP.getFreeHeap()) + ",";
+  json += "\"angles\":[";
+  for (int i = 0; i < 8; i++) {
+    if (i > 0) json += ",";
+    json += commandedAngles[i] < 0 ? String("null") : String(commandedAngles[i]);
+  }
+  json += "],";
+  json += "\"currentCommand\":\"" + jsonEscape(currentCommand) + "\",";
+  json += "\"currentFace\":\"" + jsonEscape(currentFaceName) + "\",";
   json += "\"networkConnected\":" + String(networkConnected ? "true" : "false") + ",";
   json += "\"apIP\":\"" + WiFi.softAPIP().toString() + "\"";
   if (networkConnected) {
@@ -1054,6 +1074,7 @@ void setServoAngle(uint8_t channel, int angle) {
   if (channel < 8) {
     int adjustedAngle = constrain(angle + servoSubtrim[channel], 0, 180);
     servos[channel].write(adjustedAngle);
+    commandedAngles[channel] = constrain(angle, 0, 180);
     delayWithFace(motorCurrentDelay);
   }
 }
