@@ -18,7 +18,7 @@ Für jede Aufgabe gilt: Tests zuerst, `npm run check` grün, Änderungen gelesen
     Ein Playwright-Test klickt sie durch.
   - Prüfen: `npm run test:e2e`
   - Braucht: T2
-- [ ] **T4 Automatische Prüfungen auf GitHub**
+- [x] **T4 Automatische Prüfungen auf GitHub**
   - Fertig: Workflow führt alle Prüfungen und den Firmware-Build aus. Veröffentlicht nichts.
   - Prüfen: erster Lauf nach genehmigtem Push
   - Braucht: T3
