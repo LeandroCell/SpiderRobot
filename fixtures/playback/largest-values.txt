@@ -1,0 +1,11 @@
+gap 20
+0 face ffffffffffffffffffffffffffffffff
+0 servo 0 180
+20 servo 1 180
+40 servo 2 180
+60 servo 3 180
+80 servo 4 180
+100 servo 5 180
+120 servo 6 180
+140 servo 7 180
+64000000 end

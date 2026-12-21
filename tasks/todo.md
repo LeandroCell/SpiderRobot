@@ -56,7 +56,7 @@ Für jede Aufgabe gilt: Tests zuerst, `npm run check` grün, Änderungen gelesen
   - Fertig: Editor und Firmware nehmen dieselben Dateien an und lehnen dieselben ab.
   - Prüfen: `npm test`
   - Braucht: T1
-- [ ] **T11 Zeitablauf und Abspieler**
+- [x] **T11 Zeitablauf und Abspieler**
   - Fertig: Beide Seiten liefern für jede Beispielbewegung dieselben Befehle zur selben Zeit. Stopp, Wiederholung und Endlos getestet.
   - Prüfen: `npm test`
   - Braucht: T10

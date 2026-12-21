@@ -1,0 +1,10 @@
+gap 20
+0 face a
+0 servo 0 0
+20 servo 1 0
+40 servo 2 0
+60 servo 3 0
+80 servo 4 0
+100 servo 5 0
+120 servo 6 0
+140 servo 7 0

@@ -1,0 +1,11 @@
+gap 50
+0 servo 0 0
+50 servo 1 0
+100 servo 2 0
+150 servo 3 0
+200 servo 4 0
+250 servo 5 0
+300 servo 6 0
+350 servo 7 0
+400 servo 0 180
+600 end

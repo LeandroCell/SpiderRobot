@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Kürzer als die Servo-Pausen",
+  "repeat": 1,
+  "poses": [
+    { "angles": [90, 90, 90, 90, 90, 90, 90, 90], "durationMs": 20 },
+    { "angles": [100, 90, 90, 90, 90, 90, 90, 80], "durationMs": 30 },
+    { "angles": [100, 90, 90, 90, 90, 90, 90, 80], "durationMs": 50 }
+  ]
+}

@@ -1,0 +1,12 @@
+gap 20
+0 servo 0 90
+20 servo 1 90
+40 servo 2 90
+60 servo 3 90
+80 servo 4 90
+100 servo 5 90
+120 servo 6 90
+140 servo 7 90
+160 servo 0 100
+180 servo 7 80
+250 end

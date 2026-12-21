@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "name": "Zweimal",
+  "repeat": 2,
+  "poses": [
+    { "angles": [90, 90, 90, 90, 90, 90, 90, 90], "durationMs": 500, "face": "happy" },
+    { "angles": [45, 90, 90, 90, 90, 90, 135, 90], "durationMs": 300 }
+  ]
+}

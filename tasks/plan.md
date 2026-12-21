@@ -72,6 +72,10 @@ Stopp-Sperre. Das ist die einzige Stelle, durch die alle Servo-Befehle laufen.
 - `name`: 1 bis 40 Unicode-Zeichen, keine Steuerzeichen, kein Leerzeichen am Anfang oder Ende.
 - `face`: 1 bis 32 Zeichen aus `a-z`, `0-9`, `-` und `_` (Sesame nutzt Namen wie `idle_blink`). Ob es das Gesicht
   gibt, prüft das Format nicht.
+- Die erste Pose stellt alle acht Servos, jede weitere nur die, deren Winkel sich ändert. Reihenfolge wie im
+  Datenformat. So sind auch kurze Posen möglich.
+- Blockiert etwas den Chip länger als eine Servo-Pause, verschiebt sich der restliche Ablauf. Posen werden
+  weder übersprungen noch im Zeitraffer nachgeholt.
 - Strenges JSON in UTF-8 ohne BOM. Zahlen nur als Ziffern, also weder `90.0` noch `1e2`.
 - Unbekannte oder doppelte Felder, falsche Typen und Werte außerhalb der Grenzen führen zur Ablehnung.
 - Dateien höchstens 16 KB. Die Kennung besteht aus `a-z`, `0-9` und `-`, höchstens 32 Zeichen.

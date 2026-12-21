@@ -1,0 +1,17 @@
+gap 20
+0 face happy
+0 servo 0 90
+20 servo 1 90
+40 servo 2 90
+60 servo 3 90
+80 servo 4 90
+100 servo 5 90
+120 servo 6 90
+140 servo 7 90
+500 servo 0 45
+520 servo 6 135
+800 servo 0 90
+820 servo 6 90
+1300 servo 0 45
+1320 servo 6 135
+1600 end
