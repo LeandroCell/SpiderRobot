@@ -1,13 +1,14 @@
 import { test as base } from '@playwright/test';
 import { createDevServer } from '../tools/dev-server.mjs';
-import { FAKE_PASSWORD } from '../tools/fake-robot.mjs';
+import { createFakeRobot, FAKE_PASSWORD } from '../tools/fake-robot.mjs';
 
 export { expect } from '@playwright/test';
 
 /** Jeder Test bekommt einen eigenen simulierten Roboter. */
 export const test = base.extend({
-  baseURL: async ({}, use) => {
-    const server = createDevServer();
+  fakeRobot: async ({}, use) => use(createFakeRobot()),
+  baseURL: async ({ fakeRobot }, use) => {
+    const server = createDevServer({ fakeRobot });
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     await use(`http://127.0.0.1:${server.address().port}`);
     server.closeAllConnections();

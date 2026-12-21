@@ -115,7 +115,9 @@ export function createFakeRobot({ password = FAKE_PASSWORD } = {}) {
       status.currentCommand = name;
       return { ok: true };
     }
-    const commands = motionCommands(parseMotion(motions.get(id)), SERVO_GAP_MS);
+    const motion = readMotion(id);
+    if (!motion) throw new ApiError(500, 'STORAGE_ERROR', 'Bewegung ist beschädigt');
+    const commands = motionCommands(motion, SERVO_GAP_MS);
     playback = { startMs: Date.now(), commands, next: commands.next().value };
     status.currentMotion = id;
     return { ok: true };
@@ -134,8 +136,17 @@ export function createFakeRobot({ password = FAKE_PASSWORD } = {}) {
     return { ok: true };
   }
 
+  /** Liefert null, wenn die Datei beschädigt ist. */
+  function readMotion(id) {
+    try {
+      return parseMotion(motions.get(id));
+    } catch {
+      return null;
+    }
+  }
+
   function listMotions() {
-    return { motions: [...motions].map(([id, content]) => ({ id, name: parseMotion(content).name })) };
+    return { motions: [...motions.keys()].map((id) => ({ id, name: readMotion(id)?.name ?? null })) };
   }
 
   async function motionFile(req, id) {
@@ -245,5 +256,5 @@ export function createFakeRobot({ password = FAKE_PASSWORD } = {}) {
     res.writeHead(code, { 'content-type': 'application/json' });
     res.end(Buffer.isBuffer(body) ? body : JSON.stringify(body));
   }
-  return Object.assign(handle, { files });
+  return Object.assign(handle, { files, motions });
 }

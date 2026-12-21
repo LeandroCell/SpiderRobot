@@ -6,6 +6,8 @@ import { createMotion } from './motion-edit.js';
 import { MotionFormatError, parseMotion } from './motion.js';
 import { createNotice } from './notice.js';
 import { createRobotClient, InvalidAnswerError } from './robot-client.js';
+import { createRobotLibrary } from './robot-library.js';
+import { createRobotMotions } from './robot-motions.js';
 import { createRobotPanel } from './robot-panel.js';
 import { createStage } from './stage.js';
 
@@ -47,7 +49,14 @@ const draftView = createDraftView({
 // ---------- Bibliothek ----------
 
 const library = createLibrary(window.localStorage);
-const libraryPanel = createLibraryPanel({ onOpenOwn: openOwn, onRemoveOwn: removeOwn, onOpenTemplate: openTemplate });
+const libraryPanel = createLibraryPanel({
+  onOpenOwn: openOwn,
+  onRemoveOwn: removeOwn,
+  onOpenTemplate: openTemplate,
+  onOpenRobot: (id) => robotMotions.open(id),
+  onPlayRobot: (id) => robotMotions.play(id),
+  onRemoveRobot: (entry) => robotMotions.remove(entry),
+});
 let templates = [];
 let open = { id: null, templateId: null };
 let isSaved = true;
@@ -73,7 +82,7 @@ function show(motion, next) {
 /** Öffnet eine andere Bewegung. Was sich nicht speichern ließ, geht dabei nur mit Zustimmung verloren. */
 function leave(action) {
   if (isSaved) return action();
-  notify('Die letzten Änderungen sind nicht gespeichert und gehen dabei verloren.', { label: 'Trotzdem öffnen', action });
+  notify('Die letzten Änderungen sind nicht gespeichert und gehen dabei verloren.', { actions: [{ label: 'Trotzdem öffnen', action }] });
 }
 
 function openOwn(id) {
@@ -119,14 +128,12 @@ function openAny() {
 function removeOwn(id) {
   const name = library.get(id)?.name ?? id;
   const restore = library.remove(id);
-  notify(`„${name}“ gelöscht`, {
-    label: 'Rückgängig',
-    action() {
-      restore();
-      if (library.get(id)) leave(() => show(library.get(id), { id }));
-      else showLibrary();
-    },
-  });
+  const undo = () => {
+    restore();
+    if (library.get(id)) leave(() => show(library.get(id), { id }));
+    else showLibrary();
+  };
+  notify(`„${name}“ gelöscht`, { actions: [{ label: 'Rückgängig', action: undo }] });
   if (id === open.id) openAny();
   else showLibrary();
 }
@@ -149,10 +156,12 @@ async function loadFile(file) {
 }
 
 element('new-motion').addEventListener('click', () => addMotion(createMotion(uniqueName('Neue Bewegung', takenNames()))));
-element('copy-motion').addEventListener('click', () => {
+function copyMotion() {
   const { motion } = draftView;
   addMotion({ ...motion, name: uniqueName(motion.name, takenNames()) });
-});
+}
+
+element('copy-motion').addEventListener('click', copyMotion);
 element('download-motion').addEventListener('click', downloadMotion);
 element('load-file').addEventListener('click', () => element('file').click());
 element('file').addEventListener('change', async ({ target }) => {
@@ -178,8 +187,41 @@ window.addEventListener('storage', (event) => {
 
 const robot = createRobotClient({ fetch: window.fetch.bind(window), storage: window.localStorage });
 const livePanel = createLivePanel();
-const robotPanel = createRobotPanel({ robot, notify, onLoginChange() {} });
+const robotPanel = createRobotPanel({
+  robot,
+  notify,
+  onLoginChange: () => robotMotions.loginChanged(),
+  onClose: () => robotMotions.cancelWaiting(),
+});
+const robotMotions = createRobotMotions({
+  robot,
+  robotLibrary: createRobotLibrary({ robot, library }),
+  notify,
+  robotPanel,
+  showList: libraryPanel.showRobot,
+  onPlaying: () => setMode('live'),
+  onDownloaded: (id) => leave(() => show(library.get(id), { id })),
+  onConflict: (id, replace, uploadCopy) => notify(`Auf dem Roboter liegt eine andere Fassung von „${library.get(id).name}“.`, {
+    actions: [
+      { label: 'Ersetzen', action: replace },
+      { label: 'Als Kopie laden', action: () => { copyMotion(); uploadCopy(open.id); } },
+    ],
+  }),
+});
 const connection = element('connection');
+let lastMovement = ''; // Name der zuletzt gemeldeten Bewegung
+
+/** Was der Roboter gerade tut, so benannt wie im Editor. Leer, wenn er steht. */
+function nameMovement({ currentCommand, currentMotion }) {
+  if (currentCommand) return templates.find(({ id }) => id === currentCommand)?.motion.name ?? currentCommand;
+  return currentMotion && (robotMotions.getName(currentMotion) ?? library.get(currentMotion)?.name ?? currentMotion);
+}
+
+element('play-on-robot').addEventListener('click', () => {
+  if (open.id) robotMotions.uploadAndPlay(open.id);
+  else robotMotions.playCommand(open.templateId);
+});
+element('load-on-robot').addEventListener('click', () => robotMotions.load(open.id));
 
 function showConnection(state, text) {
   connection.dataset.state = state;
@@ -189,12 +231,14 @@ function showConnection(state, text) {
 async function poll() {
   let interval = IDLE_POLL_MS;
   try {
-    const { firmwareVersion, currentCommand, currentMotion, angles } = await robot.getStatus();
-    const movement = currentCommand || currentMotion;
-    if (movement) interval = MOVING_POLL_MS;
+    const status = await robot.getStatus();
+    const { firmwareVersion, angles } = status;
+    lastMovement = nameMovement(status);
+    if (lastMovement) interval = MOVING_POLL_MS;
+    if (connection.dataset.state === 'lost') robotMotions.refresh();
     setText(element('firmware-version'), firmwareVersion);
-    livePanel.show(movement || 'keine', angles);
-    element('live-moving').hidden = !movement;
+    livePanel.show(lastMovement || 'keine', angles);
+    element('live-moving').hidden = !lastMovement;
     showAngles('live', angles.map((angle) => angle ?? 90));
     showConnection('connected', 'Verbunden');
   } catch (error) {
@@ -203,13 +247,14 @@ async function poll() {
     element('live-moving').hidden = true;
     showConnection('lost', error instanceof InvalidAnswerError
       ? 'Der Roboter antwortet unerwartet. Passt die Firmware-Version?'
-      : 'Keine Verbindung zum Roboter, neuer Versuch läuft');
+      : `Keine Verbindung zum Roboter, neuer Versuch läuft.${lastMovement && ` „${lastMovement}“ läuft dort vielleicht weiter.`}`);
   }
   setTimeout(poll, interval);
 }
 
 element('stop').addEventListener('click', async () => {
   draftView.stopPreview();
+  robotMotions.cancelStart();
   try {
     await robot.stop();
     notify('Angehalten', { isBrief: true });

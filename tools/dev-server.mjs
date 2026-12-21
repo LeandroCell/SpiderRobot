@@ -54,8 +54,8 @@ function forwardTo(robotUrl) {
 }
 
 /** Liefert den Editor aus. API-Aufrufe gehen an robotUrl oder an den simulierten Roboter. */
-export function createDevServer({ robotUrl } = {}) {
-  const robot = robotUrl ? forwardTo(robotUrl) : createFakeRobot();
+export function createDevServer({ robotUrl, fakeRobot = createFakeRobot() } = {}) {
+  const robot = robotUrl ? forwardTo(robotUrl) : fakeRobot;
   return createServer((req, res) => (req.url.startsWith('/api/') ? robot : serveEditor)(req, res));
 }
 

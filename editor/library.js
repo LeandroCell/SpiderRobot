@@ -21,31 +21,43 @@ export function uniqueName(name, takenNames) {
 
 /** Eigene Bewegungen in diesem Browser. storage ist localStorage, Schreiben kann also scheitern. */
 export function createLibrary(storage) {
-  function read(id) {
+  /** field: motion oder robotVersion */
+  function read(id, field) {
     try {
-      return parseMotion(new TextEncoder().encode(JSON.stringify(JSON.parse(storage.getItem(PREFIX + id)).motion)));
+      return parseMotion(new TextEncoder().encode(JSON.stringify(JSON.parse(storage.getItem(PREFIX + id))[field])));
     } catch {
       return null;
     }
   }
 
-  const write = (id, motion) => storage.setItem(PREFIX + id, JSON.stringify({ motion }));
+  function write(id, changes) {
+    const entry = { motion: read(id, 'motion'), robotVersion: read(id, 'robotVersion'), ...changes };
+    storage.setItem(PREFIX + id, JSON.stringify(entry));
+  }
 
   return {
     /** name ist null, wenn der Eintrag beschädigt ist. */
     list() {
       const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter((key) => key.startsWith(PREFIX));
       return keys.map((key) => key.slice(PREFIX.length))
-        .map((id) => ({ id, name: read(id)?.name ?? null }))
+        .map((id) => ({ id, name: read(id, 'motion')?.name ?? null }))
         .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '', 'de') || a.id.localeCompare(b.id));
     },
-    get: read,
+    get: (id) => read(id, 'motion'),
     add(motion) {
       const id = createId(motion.name);
-      write(id, motion);
+      write(id, { motion });
       return id;
     },
-    save: write,
+    save: (id, motion) => write(id, { motion }),
+    /** Die Fassung, die dieser Browser zuletzt auf dem Roboter gesehen hat, sonst null. */
+    getRobotVersion: (id) => read(id, 'robotVersion'),
+    setRobotVersion(id, robotVersion) {
+      if (storage.getItem(PREFIX + id) === null) return; // inzwischen gelöscht
+      try {
+        write(id, { robotVersion });
+      } catch { /* Dann fragt der Editor beim nächsten Laden einmal zu viel nach. */ }
+    },
     /** Liefert eine Funktion, die das Löschen zurücknimmt. */
     remove(id) {
       const entry = storage.getItem(PREFIX + id);

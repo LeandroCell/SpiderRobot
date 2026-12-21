@@ -1,4 +1,5 @@
 const BIN = 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13';
+const PLAY = 'M8 5v14l11-7z';
 
 function createButton(text, className = '') {
   const button = document.createElement('button');
@@ -30,7 +31,7 @@ function replaceRows(list, rows) {
 }
 
 /** Die Listen links. Einträge sind { id, name }, name ist null bei beschädigten. */
-export function createLibraryPanel({ onOpenOwn, onRemoveOwn, onOpenTemplate }) {
+export function createLibraryPanel({ onOpenOwn, onRemoveOwn, onOpenTemplate, onOpenRobot, onPlayRobot, onRemoveRobot }) {
   const ownList = document.querySelector('#own-motions');
   const templateList = document.querySelector('#templates');
 
@@ -44,14 +45,29 @@ export function createLibraryPanel({ onOpenOwn, onRemoveOwn, onOpenTemplate }) {
     return row;
   }
 
+  function addIconButton(row, label, path, action) {
+    const button = createIconButton(label, path);
+    button.addEventListener('click', action);
+    row.append(button);
+  }
+
   return {
     showOwn(entries, openId) {
       document.querySelector('#own-empty').hidden = entries.length > 0;
       replaceRows(ownList, entries.map((entry) => {
         const row = createRow(entry, entry.id === openId, onOpenOwn);
-        const remove = createIconButton(`${entry.name ?? entry.id} löschen`, BIN);
-        remove.addEventListener('click', () => onRemoveOwn(entry.id));
-        row.append(remove);
+        addIconButton(row, `${entry.name ?? entry.id} löschen`, BIN, () => onRemoveOwn(entry.id));
+        return row;
+      }));
+    },
+    /** hint erklärt, warum die Liste leer ist. */
+    showRobot(entries, hint) {
+      document.querySelector('#robot-motions-hint').textContent = hint;
+      replaceRows(document.querySelector('#robot-motions'), entries.map((entry) => {
+        const row = createRow(entry, false, onOpenRobot);
+        const title = entry.name ?? entry.id;
+        if (entry.name !== null) addIconButton(row, `${title} auf dem Roboter abspielen`, PLAY, () => onPlayRobot(entry.id));
+        addIconButton(row, `${title} vom Roboter löschen`, BIN, () => onRemoveRobot(entry));
         return row;
       }));
     },

@@ -61,7 +61,7 @@ test('saves a motion as a file and loads it again', async ({ page }) => {
   await name(page).fill('Hüpfen: hoch/weit');
   await page.getByLabel('Dauer').fill('444');
   const downloading = page.waitForEvent('download');
-  await button(page, 'Als Datei sichern').click();
+  await button(page, 'Datei sichern').click();
   const download = await downloading;
   expect(download.suggestedFilename()).toBe('Hüpfen- hoch-weit.json');
   const text = await readFile(await download.path(), 'utf8');

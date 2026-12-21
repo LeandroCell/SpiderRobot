@@ -44,7 +44,7 @@ test('shows the movement and the angle of every servo', async ({ page }) => {
   await page.route('**/api/status', (route) => route.fulfill({ json: movingStatus }));
   await page.goto('/');
   await showLive(page);
-  await expect(page.locator('#current-command')).toHaveText('wave');
+  await expect(page.locator('#current-command')).toHaveText('Winken');
   await expect(page.locator('#angles tr')).toHaveText([
     'Vorn links30°70°', 'Vorn rechts10°60°', 'Hinten links40°–', 'Hinten rechts20°50°',
   ]);
@@ -55,7 +55,7 @@ test('follows a quick movement closely', async ({ page }) => {
   await page.route('**/api/status', (route) => route.fulfill({ json: { ...movingStatus, angles: Array(8).fill(++requests % 181) } }));
   await page.goto('/');
   await showLive(page);
-  await expect(page.locator('#current-command')).toHaveText('wave');
+  await expect(page.locator('#current-command')).toHaveText('Winken');
   const before = requests;
   await page.waitForTimeout(1500);
   expect(requests - before).toBeGreaterThanOrEqual(4);
@@ -72,7 +72,7 @@ test('does not show old values as current after the connection is lost', async (
   await page.route('**/api/status', (route) => route.fulfill({ json: movingStatus }));
   await page.goto('/');
   await showLive(page);
-  await expect(page.locator('#current-command')).toHaveText('wave');
+  await expect(page.locator('#current-command')).toHaveText('Winken');
   await page.unroute('**/api/status');
   await page.route('**/api/status', (route) => route.abort());
   await expect(page.locator('#current-command')).toHaveText('–');

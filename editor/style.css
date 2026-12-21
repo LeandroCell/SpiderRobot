@@ -99,8 +99,10 @@ button {
   cursor: pointer;
 }
 
-button:hover:enabled {
-  filter: brightness(0.92);
+@media (hover: hover) {
+  button:hover:enabled {
+    filter: brightness(0.92);
+  }
 }
 
 button:disabled {
@@ -116,6 +118,12 @@ button.plain {
 button.plain:hover:enabled {
   background: var(--hairline);
   filter: none;
+}
+
+button.outlined {
+  border-color: var(--accent);
+  background: var(--card);
+  color: var(--accent);
 }
 
 button.quiet {
@@ -227,8 +235,8 @@ input[type="checkbox"] {
 }
 
 .segments [aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--on-color);
+  background: color-mix(in srgb, var(--accent) 18%, var(--card));
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 input[type="number"] {
@@ -321,7 +329,7 @@ body {
 /* Meldungen liegen über der Seite, damit nichts verrutscht. */
 #notice {
   position: fixed;
-  top: 8px;
+  bottom: 96px; /* über der Stopp-Leiste */
   left: 50%;
   z-index: 4;
   display: flex;
@@ -345,8 +353,12 @@ body {
   pointer-events: none;
 }
 
-#notice-action {
+#notice-actions {
   flex: none;
+}
+
+#notice-actions:empty {
+  display: none;
 }
 
 #robot-panel {
@@ -389,7 +401,7 @@ main[data-mode="live"] > :is(#motion-bar, #strip-area, #pose) {
 }
 
 main[data-kind="own"] #template-hint,
-main[data-kind="template"] :is(#undo, #redo, #download-motion, #strip-area .actions > button:not(#preview)) {
+main[data-kind="template"] :is(#undo, #redo, #load-on-robot, #strip-area .actions > button:not(#preview)) {
   display: none;
 }
 
@@ -416,8 +428,19 @@ main[data-kind="template"] :is(#undo, #redo, #download-motion, #strip-area .acti
   list-style: none;
 }
 
-#library ul + .actions {
+#library ul:not(:last-child),
+#library .actions {
   margin-bottom: 16px;
+}
+
+#library #own-motions,
+#library ul:empty,
+#library p:empty {
+  margin: 0;
+}
+
+#library p:empty {
+  display: none;
 }
 
 #library li {
@@ -752,6 +775,7 @@ td {
   /* In der Lücke der Kopfzeile, damit sie keine Knöpfe verdeckt. */
   #notice {
     top: 4px;
+    bottom: auto;
     max-width: calc(100vw - 32rem);
     padding-block: 4px;
   }

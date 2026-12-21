@@ -88,7 +88,7 @@ Für jede Aufgabe gilt: Tests zuerst, `npm run check` grün, Änderungen gelesen
   - Fertig: Bewegungen verwalten, Vorlagen kopieren, als Datei sichern und laden. Ungespeichertes geht nicht unbemerkt verloren.
   - Prüfen: Playwright
   - Braucht: T14, T16
-- [ ] **T19 Auf den Roboter**
+- [x] **T19 Auf den Roboter**
   - Fertig: anmelden, laden, abspielen, stoppen im Browser. Verbindungsabbruch wird klar gemeldet.
   - Prüfen: Playwright gegen Simulation, dann am Chip
   - Braucht: T13, T17, T18

@@ -28,8 +28,12 @@ export function createRobotClient({ fetch, storage }) {
       body: content && JSON.stringify(content),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
-    const body = await response.json().catch(() => null);
+    const body = await response.json().catch((error) => {
+      if (error instanceof SyntaxError) return null;
+      throw error; // Verbindung mitten in der Antwort abgebrochen
+    });
     if (response.ok && body) return body;
+    if (response.ok) throw new RobotError('UNREADABLE', 'Die Antwort des Roboters ist nicht lesbar');
     const { code = 'UNKNOWN', message = `Roboter antwortet mit ${response.status}` } = body?.error ?? {};
     if (code === 'UNAUTHORIZED') storage.removeItem(TOKEN_KEY);
     throw new RobotError(code, message);
@@ -59,6 +63,14 @@ export function createRobotClient({ fetch, storage }) {
     },
     /** Geht immer ohne Anmeldung. */
     stop: () => request('POST', '/api/stop'),
+    /** Liefert [{ id, name }], name ist null bei beschädigten Dateien. */
+    listMotions: async () => (await request('GET', '/api/motions')).motions,
+    getMotion: (id) => request('GET', `/api/motions/${id}`),
+    saveMotion: (id, motion) => request('PUT', `/api/motions/${id}`, motion),
+    removeMotion: (id) => request('DELETE', `/api/motions/${id}`),
+    playMotion: (id) => request('POST', '/api/playback', { motion: id }),
+    /** Spielt eine Bewegung, die Sesame mitbringt. */
+    playCommand: (command) => request('POST', '/api/playback', { command }),
     getWifi: () => request('GET', '/api/wifi'),
     /** Liefert null, solange die Suche läuft. */
     async scanWifi() {

@@ -1,8 +1,11 @@
 import { RobotError } from './robot-client.js';
 import { createWifiPanel } from './wifi-panel.js';
 
-/** Der Bereich „Roboter“ mit Anmeldung und Heimnetz. onLoginChange() meldet An- und Abmelden. */
-export function createRobotPanel({ robot, notify, onLoginChange }) {
+/**
+ * Der Bereich „Roboter“ mit Anmeldung und Heimnetz. onLoginChange() meldet An- und Abmelden,
+ * onClose() dass er zugeklappt wurde.
+ */
+export function createRobotPanel({ robot, notify, onLoginChange, onClose }) {
   const panel = document.querySelector('#robot-panel');
   const toggle = document.querySelector('#robot-toggle');
   const loginForm = document.querySelector('#login');
@@ -10,16 +13,24 @@ export function createRobotPanel({ robot, notify, onLoginChange }) {
   const wifiPanel = createWifiPanel({ robot, showError });
 
   function setOpen(isOpen) {
+    if (!isOpen && panel.contains(document.activeElement)) toggle.focus();
     panel.hidden = !isOpen;
     toggle.setAttribute('aria-expanded', isOpen);
-    if (isOpen && !robot.isLoggedIn) loginForm.elements.password.focus();
+    showWifi();
+    if (!isOpen) onClose();
+    else if (!robot.isLoggedIn) loginForm.elements.password.focus();
+  }
+
+  // Erst beim Aufklappen: Die Suche nach Netzen beschäftigt den Roboter.
+  function showWifi() {
+    if (robot.isLoggedIn && !panel.hidden) wifiPanel.open();
+    else wifiPanel.close();
   }
 
   function showLoginState() {
     loginForm.hidden = robot.isLoggedIn;
     logoutButton.hidden = !robot.isLoggedIn;
-    if (robot.isLoggedIn) wifiPanel.open();
-    else wifiPanel.close();
+    showWifi();
     onLoginChange();
   }
 
@@ -31,9 +42,7 @@ export function createRobotPanel({ robot, notify, onLoginChange }) {
 
   toggle.addEventListener('click', () => setOpen(panel.hidden));
   panel.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape') return;
-    setOpen(false);
-    toggle.focus();
+    if (event.key === 'Escape') setOpen(false);
   });
 
   loginForm.addEventListener('submit', async (event) => {
@@ -42,8 +51,8 @@ export function createRobotPanel({ robot, notify, onLoginChange }) {
     try {
       await robot.login(password.value);
       notify('');
+      panel.focus(); // das Formular mit dem Fokus verschwindet gleich
       showLoginState();
-      panel.focus(); // das Formular mit dem Fokus ist jetzt weg
     } catch (error) {
       showError(error);
       password.focus();

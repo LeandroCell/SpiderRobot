@@ -49,7 +49,7 @@ test('stops the robot without a login', async ({ page, request, baseURL }) => {
   await request.post(`${baseURL}/api/command`, { data: { command: 'wave' }, headers: { authorization: `Bearer ${token}` } });
   await page.goto('/');
   await showLive(page);
-  await expect(page.locator('#current-command')).toHaveText('wave');
+  await expect(page.locator('#current-command')).toHaveText('Winken');
   await page.getByRole('button', { name: 'Stopp' }).click();
   await expect(page.locator('#current-command')).toHaveText('keine');
   await expect(page.getByRole('alert')).toHaveText('Angehalten');

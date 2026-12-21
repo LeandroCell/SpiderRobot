@@ -21,19 +21,21 @@ export function createLivePanel() {
     cells[knee] = row.insertCell();
   }
 
-  function show(movementName, angles) {
+  function showValues(movementName, angles) {
     setText(movement, movementName);
     angles.forEach((angle, servo) => setText(cells[servo], angle === null ? '–' : `${angle}°`));
   }
 
   return {
     show(movementName, angles) {
-      show(movementName, angles);
-      note.hidden = !angles.includes(null);
+      showValues(movementName, angles);
+      setText(note, angles.includes(null)
+        ? 'Der Roboter hat seit dem Einschalten noch nicht alle Beine bewegt. Unbekannte Winkel zeigt das Bild als 90°.' : '');
     },
+    /** Ohne Verbindung sind keine Winkel bekannt. */
     clear() {
-      show('–', SERVO_NAMES.map(() => null));
-      note.hidden = true;
+      showValues('–', SERVO_NAMES.map(() => null));
+      setText(note, 'Keine Verbindung. Das Bild zeigt die letzte bekannte Stellung.');
     },
   };
 }
