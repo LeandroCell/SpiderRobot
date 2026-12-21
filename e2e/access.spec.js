@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { FAKE_PASSWORD } from '../tools/fake-robot.mjs';
-import { expect, login, test } from './robot-test.js';
+import { expect, login, openRobotPanel, test } from './robot-test.js';
 
 const wifi = (page) => page.getByRole('region', { name: 'Heimnetz' });
 
 test('needs the password for settings and keeps the login after a reload', async ({ page }) => {
   await page.goto('/');
+  await openRobotPanel(page);
   await expect(wifi(page)).toBeHidden();
   await login(page, 'falsch');
   await expect(page.getByRole('alert')).toHaveText('Passwort ist falsch');
@@ -14,26 +15,31 @@ test('needs the password for settings and keeps the login after a reload', async
   await expect(wifi(page)).toBeVisible();
   await expect(page.getByRole('alert')).toHaveText('');
   await page.reload();
+  await openRobotPanel(page);
   await expect(wifi(page)).toBeVisible();
 });
 
 test('stays logged in in a new tab until logging out', async ({ page, context }) => {
   await page.goto('/');
+  await openRobotPanel(page);
   await login(page);
   await expect(wifi(page)).toBeVisible();
   const second = await context.newPage();
   await second.goto('/');
+  await openRobotPanel(second);
   await expect(wifi(second)).toBeVisible();
   await second.getByRole('button', { name: 'Abmelden' }).click();
   await expect(second.getByRole('button', { name: 'Anmelden' })).toBeVisible();
   await expect(second.getByRole('button', { name: 'Abmelden' })).toBeHidden();
   await page.reload();
+  await openRobotPanel(page);
   await expect(page.getByRole('button', { name: 'Anmelden' })).toBeVisible();
 });
 
 test('asks for the password again when the login has expired', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('robotToken', 'expired'));
   await page.goto('/');
+  await openRobotPanel(page);
   await expect(page.getByRole('button', { name: 'Anmelden' })).toBeVisible();
   await expect(wifi(page)).toBeHidden();
 });
@@ -42,6 +48,7 @@ test('stops the robot without a login', async ({ page, request, baseURL }) => {
   const { token } = await (await request.post(`${baseURL}/api/session`, { data: { password: FAKE_PASSWORD } })).json();
   await request.post(`${baseURL}/api/command`, { data: { command: 'wave' }, headers: { authorization: `Bearer ${token}` } });
   await page.goto('/');
+  await openRobotPanel(page);
   await expect(page.locator('#current-command')).toHaveText('wave');
   await page.getByRole('button', { name: 'Stopp' }).click();
   await expect(page.locator('#current-command')).toHaveText('keine');
@@ -51,12 +58,14 @@ test('stops the robot without a login', async ({ page, request, baseURL }) => {
 test('says so when stop did not reach the robot', async ({ page }) => {
   await page.route('**/api/stop', (route) => route.abort());
   await page.goto('/');
+  await openRobotPanel(page);
   await page.getByRole('button', { name: 'Stopp' }).click();
   await expect(page.getByRole('alert')).toContainText('Stopp kam nicht an');
 });
 
 test('connects to the home network, then forgets it', async ({ page }) => {
   await page.goto('/');
+  await openRobotPanel(page);
   await login(page);
   await expect(wifi(page)).toContainText('Noch kein Heimnetz');
   await expect(page.locator('#wifi-networks option')).toHaveCount(2);
@@ -71,6 +80,7 @@ test('connects to the home network, then forgets it', async ({ page }) => {
 
 test('explains why the home network did not work', async ({ page }) => {
   await page.goto('/');
+  await openRobotPanel(page);
   await login(page);
   await page.getByLabel('Name des WLANs').fill('Heimnetz');
   await page.getByLabel('WLAN-Passwort').fill('falsches-passwort');
@@ -81,11 +91,17 @@ test('explains why the home network did not work', async ({ page }) => {
 test('works with the keyboard alone', async ({ page }) => {
   await page.goto('/');
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Stopp' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Roboter', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Stopp' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Enter');
   await page.keyboard.type(FAKE_PASSWORD);
   await page.keyboard.press('Enter');
   await expect(wifi(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(wifi(page)).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Roboter', exact: true })).toBeFocused();
 });
 
 test('the Sesame page asks for the password, but not for stop', async ({ page }) => {

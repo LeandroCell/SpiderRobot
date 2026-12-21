@@ -4,3 +4,4 @@
 
 # Beispieldateien enthalten absichtlich ungewöhnliche Zeichen und Zeilenenden
 fixtures/** -text
+editor/three.*.js linguist-vendored -diff

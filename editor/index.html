@@ -10,30 +10,20 @@
     <script type="module" src="app.js"></script>
   </head>
   <body>
-    <main>
-      <header>
-        <div>
-          <h1>SpiderRobot</h1>
-          <p id="connection" role="status">Verbindung wird aufgebaut</p>
-        </div>
-        <button id="stop" type="button">Stopp</button>
-        <p id="message" role="alert"></p>
-      </header>
+    <header>
+      <h1>SpiderRobot</h1>
+      <p id="connection" role="status">Verbindung wird aufgebaut</p>
+      <button id="robot-toggle" type="button" class="quiet" aria-expanded="false" aria-controls="robot-panel">Roboter</button>
+      <button id="stop" type="button">Stopp</button>
+    </header>
+    <p id="message" role="alert"></p>
+    <section id="robot-panel" aria-label="Roboter" tabindex="-1" hidden>
       <form id="login" hidden>
         <h2>Anmelden</h2>
         <p>Das Passwort steht in <code>firmware/spider-robot/secrets.h</code> als <code>ROBOT_PASSWORD</code>. Anhalten geht auch ohne Anmeldung.</p>
         <label>Passwort <input name="password" type="password" autocomplete="current-password" required></label>
         <button type="submit">Anmelden</button>
       </form>
-      <dl>
-        <div><dt>Firmware</dt><dd id="firmware-version">–</dd></div>
-        <div><dt>Bewegung</dt><dd id="current-command">–</dd></div>
-      </dl>
-      <table>
-        <caption>Soll-Winkel der Beine</caption>
-        <thead><tr><th scope="col">Servo</th><th scope="col">Winkel</th></tr></thead>
-        <tbody id="angles"></tbody>
-      </table>
       <section id="wifi" aria-labelledby="wifi-title" hidden>
         <h2 id="wifi-title">Heimnetz</h2>
         <p id="wifi-state" role="status"></p>
@@ -47,7 +37,33 @@
           </div>
         </form>
       </section>
+      <p class="secondary">Firmware <span id="firmware-version" class="number">–</span></p>
       <button id="logout" type="button" class="quiet" hidden>Abmelden</button>
+    </section>
+    <main>
+      <section id="stage" aria-label="3D-Ansicht">
+        <canvas id="stage-canvas" tabindex="0" role="application" aria-label="3D-Roboter, mit den Pfeiltasten drehen"></canvas>
+        <div id="stage-views" role="group" aria-label="Blickrichtung">
+          <button type="button" class="quiet" data-view="diagonal">Schräg</button>
+          <button type="button" class="quiet" data-view="front">Vorn</button>
+          <button type="button" class="quiet" data-view="side">Seite</button>
+          <button type="button" class="quiet" data-view="top">Oben</button>
+        </div>
+        <div id="stage-fallback" hidden>
+          <div id="stage-leg-image"></div>
+          <p>Dieser Browser kann den Roboter nicht in 3D zeigen, dafür braucht er WebGL. Hier siehst du die Beine von oben. Alles andere funktioniert wie gewohnt.</p>
+        </div>
+      </section>
+      <section id="live" aria-labelledby="live-title">
+        <h2 id="live-title">Roboter jetzt</h2>
+        <p>Bewegung: <span id="current-command">–</span></p>
+        <table>
+          <caption>Soll-Winkel der Beine</caption>
+          <thead><tr><th scope="col">Bein</th><th scope="col">Hüfte</th><th scope="col">Knie</th></tr></thead>
+          <tbody id="angles"></tbody>
+        </table>
+        <p id="live-note" class="secondary" hidden>Der Roboter hat sich seit dem Einschalten noch nicht ganz bewegt. Für unbekannte Winkel zeigt das Bild 90°.</p>
+      </section>
     </main>
   </body>
 </html>

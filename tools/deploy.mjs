@@ -33,7 +33,7 @@ export const logout = (robotUrl, headers) => request(robotUrl, 'DELETE', '/api/s
 
 /** Lädt alle Editor-Dateien. Nach einem Abbruch einfach erneut aufrufen. */
 export async function deployEditor(robotUrl, headers) {
-  const names = (await readdir(EDITOR_DIR)).filter((name) => /\.(html|js|css|svg|json)$/.test(name));
+  const names = (await readdir(EDITOR_DIR)).filter((name) => /\.(html|js|css|svg|json|woff2)$/.test(name));
   // Die Startseite zuletzt: Beim ersten Mal erscheint der Editor erst, wenn er vollständig ist.
   names.sort((a, b) => (a === 'index.html') - (b === 'index.html'));
   for (const name of names) {

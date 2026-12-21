@@ -1,4 +1,6 @@
 import { createRobotClient, InvalidAnswerError, RobotError, SERVO_NAMES } from './robot-client.js';
+import { LEGS } from './robot-pose.js';
+import { createStage } from './stage.js';
 import { createWifiPanel } from './wifi-panel.js';
 
 const IDLE_POLL_MS = 500;
@@ -9,16 +11,21 @@ const connection = document.querySelector('#connection');
 const message = document.querySelector('#message');
 const loginForm = document.querySelector('#login');
 const logoutButton = document.querySelector('#logout');
+const robotPanel = document.querySelector('#robot-panel');
+const robotToggle = document.querySelector('#robot-toggle');
 const wifiPanel = createWifiPanel({ robot, showError });
+const stage = createStage();
 
-const angleCells = SERVO_NAMES.map((name) => {
+const angleCells = [];
+for (const { name, hip, knee } of LEGS) {
   const row = document.querySelector('#angles').insertRow();
   const header = document.createElement('th');
   header.scope = 'row';
   header.textContent = name;
   row.append(header);
-  return row.insertCell();
-});
+  angleCells[hip] = row.insertCell();
+  angleCells[knee] = row.insertCell();
+}
 
 // Nur bei Änderung schreiben, sonst liest ein Screenreader den Status jede Sekunde vor.
 function setText(element, text) {
@@ -33,6 +40,12 @@ function showConnection(state, text) {
 function showError(error) {
   message.textContent = error instanceof RobotError ? error.message : 'Keine Verbindung zum Roboter. Versuche es noch einmal.';
   if (error.code === 'UNAUTHORIZED') showLogin();
+}
+
+function toggleRobotPanel(isOpen) {
+  robotPanel.hidden = !isOpen;
+  robotToggle.setAttribute('aria-expanded', isOpen);
+  if (isOpen && !loginForm.hidden) loginForm.elements.password.focus();
 }
 
 function showLogin() {
@@ -64,6 +77,8 @@ async function poll() {
     const movement = status.currentCommand || status.currentMotion;
     if (movement) interval = MOVING_POLL_MS;
     showValues({ ...status, currentCommand: movement || 'keine' });
+    stage.setAngles(status.angles.map((angle) => angle ?? 90));
+    document.querySelector('#live-note').hidden = !status.angles.includes(null);
     showConnection('connected', 'Verbunden');
   } catch (error) {
     clearValues();
@@ -73,6 +88,13 @@ async function poll() {
   }
   setTimeout(poll, interval);
 }
+
+robotToggle.addEventListener('click', () => toggleRobotPanel(robotPanel.hidden));
+robotPanel.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  toggleRobotPanel(false);
+  robotToggle.focus();
+});
 
 document.querySelector('#stop').addEventListener('click', async () => {
   try {
@@ -90,6 +112,7 @@ loginForm.addEventListener('submit', async (event) => {
     await robot.login(password.value);
     message.textContent = '';
     showWorkspace();
+    robotPanel.focus(); // das Formular mit dem Fokus ist jetzt weg
   } catch (error) {
     showError(error);
     password.focus();

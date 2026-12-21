@@ -15,6 +15,9 @@ export const test = base.extend({
   },
 });
 
+export const openRobotPanel = (page) => page.getByRole('button', { name: 'Roboter', exact: true }).click();
+
+/** Der Bereich „Roboter“ muss offen sein. */
 export async function login(page, password = FAKE_PASSWORD) {
   await page.getByLabel('Passwort', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Anmelden' }).click();

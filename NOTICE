@@ -9,3 +9,10 @@ Hinweis. Die unveränderte Fassung steht im Commit "Import Sesame firmware uncha
 
 editor/templates.json enthält die Bewegungen von Sesame Robot, automatisch in das Datenformat von
 SpiderRobot umgewandelt.
+
+Weitere enthaltene Werke:
+
+- editor/three.module.js und editor/three.core.js: Three.js 0.187.0 (https://threejs.org), unverändert,
+  MIT-Lizenz, siehe licenses/three.txt.
+- editor/plex-*.woff2: IBM Plex Sans und IBM Plex Mono (https://github.com/IBM/plex), unverändert, nur
+  umbenannt, SIL Open Font License 1.1, siehe licenses/ibm-plex.txt.

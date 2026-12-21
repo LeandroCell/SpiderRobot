@@ -1,4 +1,4 @@
-import { expect, login, test } from './robot-test.js';
+import { expect, login, openRobotPanel, test } from './robot-test.js';
 
 test('shows the status of the simulated robot', async ({ page }) => {
   const errors = [];
@@ -8,8 +8,9 @@ test('shows the status of the simulated robot', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: 'SpiderRobot' })).toBeVisible();
   await expect(page.locator('#connection')).toHaveText('Verbunden');
+  await openRobotPanel(page);
   await expect(page.getByText('0.1.0')).toBeVisible();
-  await expect(page.getByRole('row')).toHaveCount(9);
+  await expect(page.getByRole('row')).toHaveCount(5);
   expect(errors).toEqual([]);
 });
 
@@ -25,6 +26,7 @@ test('reports a lost connection and recovers on its own', async ({ page }) => {
 test('fits the narrowest phone at double text size', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/');
+  await openRobotPanel(page);
   await login(page);
   await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
   await expect(page.locator('#connection')).toHaveText('Verbunden');
@@ -42,7 +44,7 @@ test('shows the movement and the angle of every servo', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#current-command')).toHaveText('wave');
   await expect(page.locator('#angles tr')).toHaveText([
-    'R110°', 'R220°', 'L130°', 'L240°', 'R450°', 'R360°', 'L370°', 'L4–',
+    'Vorn links30°70°', 'Vorn rechts10°60°', 'Hinten links40°–', 'Hinten rechts20°50°',
   ]);
 });
 

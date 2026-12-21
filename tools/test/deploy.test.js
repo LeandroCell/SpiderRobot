@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { after, test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
@@ -28,7 +29,7 @@ test('uploads every editor file compressed, the start page last', async () => {
   const names = await deployEditor(url, await login(url, FAKE_PASSWORD));
   assert.equal(names.at(-1), 'index.html');
   assert.deepEqual([...robot.files.keys()], names.map((name) => `${name}.gz`));
-  assert.ok(names.includes('templates.json'));
+  assert.ok(['templates.json', 'three.core.js', 'plex-sans-regular.woff2'].every((name) => names.includes(name)));
   assert.match(gunzipSync(robot.files.get('index.html.gz')).toString(), /<title>SpiderRobot/);
 });
 
@@ -61,4 +62,14 @@ test('refuses files that are not firmware and wrong passwords', async () => {
   const url = await listen(createFakeRobot());
   await assert.rejects(deployFirmware(url, {}, Buffer.alloc(2048)), /keine Firmware-Datei/);
   await assert.rejects(login(url, 'wrong'), /Passwort ist falsch/);
+});
+
+test('ships Three.js unchanged, exactly the version from package.json', async () => {
+  for (const name of ['three.module.js', 'three.core.js']) {
+    const [ours, original] = await Promise.all([
+      readFile(new URL(`../../editor/${name}`, import.meta.url), 'utf8'),
+      readFile(new URL(`../../node_modules/three/build/${name}`, import.meta.url), 'utf8'),
+    ]);
+    assert.ok(ours === original, name);
+  }
 });
