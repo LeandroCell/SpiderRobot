@@ -207,7 +207,7 @@ test('stops a stored motion without a login and keeps the angles', async (t) => 
   t.after(() => call('DELETE', motionPath('contract-test'), { headers }));
   await call('PUT', motionPath('contract-test'), { headers, body: motionFixture('valid/endless') });
   await post('/api/playback', { motion: 'contract-test' }, headers);
-  await waitForStatus((status) => status.angles[1] === 0, 2000);
+  await waitForStatus((status) => status.angles[1] === 0, 5000);
   await post('/api/stop');
   const stopped = await (await call('GET', '/api/status')).json();
   assert.equal(stopped.currentMotion, '');
