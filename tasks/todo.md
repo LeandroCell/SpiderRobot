@@ -93,6 +93,36 @@ Für jede Aufgabe gilt: Tests zuerst, `npm run check` grün, Änderungen gelesen
   - Prüfen: Playwright gegen Simulation, dann am Chip
   - Braucht: T13, T17, T18
 
+### Stand nach T14 (2026-12-21)
+
+Auf dem Chip geprüft (ohne Servos und Display): Speichern, Neustart mit 32 Bewegungen, Abspielen, Stopp, Vorlagen.
+
+Für T15 bis T19 vorhanden:
+
+- `editor/motion.js`: `parseMotion(bytes)` prüft eine Datei und meldet Fehler auf Deutsch, dazu alle Grenzwerte.
+- `editor/playback.js`: `motionCommands(motion, gapMs)` liefert Posen, Servo-Befehle und Gesichter mit Zeitpunkt.
+  Endlose Bewegungen liefern endlos viele Ereignisse.
+- `editor/templates.json`: die 19 Vorlagen als `[{ id, motion }]`.
+- Schnittstelle `/api/motions` und `/api/playback`, auch im simulierten Roboter. `robot-client.js` kennt sie noch nicht.
+
+Entscheidungen, Einzelheiten in `plan.md`:
+
+- Die Firmware liest Bewegungen mit einem eigenen strengen JSON-Leser (ADR-001).
+- Eine Pose bewegt nur Servos, deren Winkel sich ändert. Nur die erste Pose stellt alle acht.
+- Der Chip hält Kennungen und Namen im Arbeitsspeicher, weil das Lesen aller Dateien den Stopp aufhielt.
+- Am Ende einer eigenen Bewegung bleiben Pose und Gesicht stehen, nur `idle` blinzelt.
+
+Offen:
+
+- `GET /api/motions` liefert `name: null` für beschädigte Dateien. T18 muss das anzeigen, der simulierte Roboter
+  kennt den Fall nicht.
+- Speichern hält den Webserver bis zu 0,4 Sekunden auf, so lange wartet auch ein Stopp.
+- Ein echter Stromausfall beim Speichern ist nur mit einer Attrappe getestet.
+- Wer ohne Anmeldung eine große Seite abruft und nicht liest, kann den Webserver laut Quelltext länger als
+  3 Sekunden aufhalten (seit M1, nicht nachgestellt).
+- Lässt sich der Dateispeicher beim Start nicht öffnen, formatiert ihn der Chip (seit M1). Dabei gingen auch eigene
+  Bewegungen verloren. Der Nutzer soll entscheiden, ob das so bleibt.
+
 **Kontrollpunkt M2:** `pruefer`, Gestaltung im laufenden Programm, Handy, Test am Chip, Bericht.
 
 ## M3 Gesichter
