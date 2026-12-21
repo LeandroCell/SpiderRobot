@@ -6,3 +6,6 @@ lizenziert unter der Apache License 2.0, siehe LICENSE.
 
 Übernommen wurden die Dateien in firmware/spider-robot/. Geänderte Dateien tragen am Anfang einen
 Hinweis. Die unveränderte Fassung steht im Commit "Import Sesame firmware unchanged".
+
+editor/templates.json enthält die Bewegungen von Sesame Robot, automatisch in das Datenformat von
+SpiderRobot umgewandelt.

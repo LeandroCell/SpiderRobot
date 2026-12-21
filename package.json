@@ -15,6 +15,7 @@
     "test:robot": "node --test tools/test/robot-contract.test.js",
     "check:robot": "node tools/check-robot.mjs",
     "build:fw": "node tools/in-linux.mjs tools/build-firmware.sh",
+    "templates": "node tools/in-linux.mjs tools/make-templates.sh",
     "deploy": "node tools/deploy.mjs",
     "check": "npm test && npm run test:e2e && npm run build:fw"
   },

@@ -68,7 +68,7 @@ Für jede Aufgabe gilt: Tests zuerst, `npm run check` grün, Änderungen gelesen
   - Fertig: Start innerhalb von 1 Sekunde gemeldet, Stopp innerhalb von 100 ms, Soll-Winkel stimmen mit dem Editor überein.
   - Prüfen: Messskript am Chip
   - Braucht: T6, T11, T12
-- [ ] **T14 Vorlagen aus Sesame erzeugen**
+- [x] **T14 Vorlagen aus Sesame erzeugen**
   - Fertig: alle 19 Bewegungen als JSON, automatisch aus dem Sesame-Code aufgezeichnet.
   - Prüfen: Vergleich der Servo-Befehle
   - Braucht: T11

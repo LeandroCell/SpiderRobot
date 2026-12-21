@@ -185,7 +185,9 @@ Laptop                                        Handy
 | Echter Chip | Testskript über WLAN | Neustart, Update, Abbruch, Stoppzeit |
 
 Die 19 Sesame-Bewegungen werden auf dem PC mit aufgezeichneten Servo-Befehlen ausgeführt. Daraus
-entstehen die Vorlagen automatisch, nichts wird abgetippt.
+entstehen die Vorlagen automatisch (`npm run templates`), nichts wird abgetippt. Eine Pose fasst die Befehle
+zusammen, die Sesame ohne Pause nacheinander sendet. Innerhalb einer Pose gilt die Servo-Reihenfolge des
+Datenformats, und Befehle, die nichts ändern, entfallen. Laufen und Drehen sind ein Schrittzyklus mit `repeat: 0`.
 
 ## Risiken
 

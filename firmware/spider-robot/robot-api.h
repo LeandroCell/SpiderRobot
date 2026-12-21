@@ -426,6 +426,7 @@ bool serveEditorFile(const String& name) {
                    : name.endsWith(".js")   ? "text/javascript; charset=utf-8"
                    : name.endsWith(".css")  ? "text/css; charset=utf-8"
                    : name.endsWith(".svg")  ? "image/svg+xml"
+                   : name.endsWith(".json") ? "application/json"
                                             : "application/octet-stream";
   File file = LittleFS.open(path);
   server.sendHeader("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'");

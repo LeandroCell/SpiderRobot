@@ -2,8 +2,8 @@
 
 Software für einen vierbeinigen Laufroboter mit Lolin S2 Mini, aufbauend auf
 [Sesame Robot](https://github.com/dorianborian/sesame-robot). Ziel: eigene Bewegungen und Gesichter im
-Browser gestalten und per WLAN laden. Stand: Anmeldung, Stopp, Heimnetz und Updates
-per WLAN sind gebaut, der Bewegungs-Editor folgt.
+Browser gestalten und per WLAN laden. Stand: Anmeldung, Stopp, Heimnetz, Updates per WLAN
+sowie Speichern und Abspielen eigener Bewegungen sind gebaut, die Oberfläche des Bewegungs-Editors folgt.
 
 ## Loslegen
 
@@ -56,7 +56,8 @@ Der Roboter gehört nur ins eigene Netz. Nie im Router für das Internet freigeb
 | `npm run test:e2e` | Browser-Tests |
 | `npm run test:robot` | Schnittstelle am echten Roboter prüfen, Adresse in `ROBOT_URL` |
 | `npm run build:fw` | Firmware bauen |
-| `npm run check:robot` | Updates, Rückkehr zur alten Firmware und Stopp am echten Roboter prüfen |
+| `npm run templates` | Vorlagen in `editor/templates.json` neu aus den Sesame-Bewegungen erzeugen |
+| `npm run check:robot` | Updates, Rückkehr zur alten Firmware, Speichern, Abspielen und Stopp am echten Roboter prüfen |
 | `npm run check` | alles zusammen |
 
 ## Mehr

@@ -28,6 +28,12 @@ test('serves the editor page', async () => {
   assert.match(response.headers.get('content-type'), /text\/html/);
 });
 
+test('serves the motion templates as JSON', async () => {
+  const response = await fetch(`${await listen(createDevServer())}/templates.json`);
+  assert.match(response.headers.get('content-type'), /application\/json/);
+  assert.equal((await response.json()).length, 19);
+});
+
 test('simulated robot reports its status in the firmware format', async () => {
   const response = await fetch(`${await listen(createDevServer())}/api/status`);
   const status = await response.json();

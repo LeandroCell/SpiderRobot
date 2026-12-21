@@ -1,0 +1,271 @@
+[
+{ "id": "rest", "motion": {
+  "version": 1,
+  "name": "Ausruhen",
+  "repeat": 1,
+  "poses": [
+    { "angles": [90, 90, 90, 90, 90, 90, 90, 90], "durationMs": 160, "face": "rest" }
+  ]
+} },
+{ "id": "stand", "motion": {
+  "version": 1,
+  "name": "Stehen",
+  "repeat": 1,
+  "poses": [
+    { "angles": [135, 45, 45, 135, 0, 180, 0, 180], "durationMs": 160, "face": "idle" }
+  ]
+} },
+{ "id": "wave", "motion": {
+  "version": 1,
+  "name": "Winken",
+  "repeat": 1,
+  "poses": [
+    { "angles": [135, 45, 45, 135, 0, 180, 0, 180], "durationMs": 360, "face": "wave" },
+    { "angles": [100, 45, 45, 90, 80, 180, 180, 180], "durationMs": 280 },
+    { "angles": [100, 45, 45, 90, 80, 180, 180, 180], "durationMs": 320 },
+    { "angles": [100, 45, 45, 90, 80, 180, 180, 180], "durationMs": 320 },
+    { "angles": [100, 45, 45, 90, 80, 180, 100, 180], "durationMs": 320 },
+    { "angles": [100, 45, 45, 90, 80, 180, 180, 180], "durationMs": 320 },
+    { "angles": [100, 45, 45, 90, 80, 180, 100, 180], "durationMs": 320 },
+    { "angles": [100, 45, 45, 90, 80, 180, 180, 180], "durationMs": 320 },
+    { "angles": [100, 45, 45, 90, 80, 180, 100, 180], "durationMs": 320 },
+    { "angles": [100, 45, 45, 90, 80, 180, 180, 180], "durationMs": 320 },
+    { "angles": [100, 45, 45, 90, 80, 180, 100, 180], "durationMs": 320 },
+    { "angles": [135, 45, 45, 135, 0, 180, 0, 180], "durationMs": 160, "face": "idle" }
+  ]
+} },
+{ "id": "dance", "motion": {
+  "version": 1,
+  "name": "Tanzen",
+  "repeat": 1,
+  "poses": [
+    { "angles": [90, 90, 90, 90, 160, 160, 10, 10], "durationMs": 460, "face": "dance" },
+    { "angles": [90, 90, 90, 90, 115, 115, 10, 10], "durationMs": 380 },
+    { "angles": [90, 90, 90, 90, 160, 160, 65, 65], "durationMs": 380 },
+    { "angles": [90, 90, 90, 90, 115, 115, 10, 10], "durationMs": 380 },
+    { "angles": [90, 90, 90, 90, 160, 160, 65, 65], "durationMs": 380 },
+    { "angles": [90, 90, 90, 90, 115, 115, 10, 10], "durationMs": 380 },
+    { "angles": [90, 90, 90, 90, 160, 160, 65, 65], "durationMs": 380 },
+    { "angles": [90, 90, 90, 90, 115, 115, 10, 10], "durationMs": 380 },
+    { "angles": [90, 90, 90, 90, 160, 160, 65, 65], "durationMs": 380 },
+    { "angles": [90, 90, 90, 90, 115, 115, 10, 10], "durationMs": 380 },
+    { "angles": [90, 90, 90, 90, 160, 160, 65, 65], "durationMs": 380 },
+    { "angles": [135, 45, 45, 135, 0, 180, 0, 180], "durationMs": 160, "face": "idle" }
+  ]
+} },
+{ "id": "swim", "motion": {
+  "version": 1,
+  "name": "Schwimmen",
+  "repeat": 1,
+  "poses": [
+    { "angles": [90, 90, 90, 90, 90, 90, 90, 90], "durationMs": 160, "face": "swim" },
+    { "angles": [135, 45, 45, 135, 90, 90, 90, 90], "durationMs": 480 },
+    { "angles": [90, 90, 90, 90, 90, 90, 90, 90], "durationMs": 480 },
+    { "angles": [135, 45, 45, 135, 90, 90, 90, 90], "durationMs": 480 },
+    { "angles": [90, 90, 90, 90, 90, 90, 90, 90], "durationMs": 480 },
+    { "angles": [135, 45, 45, 135, 90, 90, 90, 90], "durationMs": 480 },
+    { "angles": [90, 90, 90, 90, 90, 90, 90, 90], "durationMs": 480 },
+    { "angles": [135, 45, 45, 135, 90, 90, 90, 90], "durationMs": 480 },
+    { "angles": [90, 90, 90, 90, 90, 90, 90, 90], "durationMs": 480 },
+    { "angles": [135, 45, 45, 135, 0, 180, 0, 180], "durationMs": 160, "face": "idle" }
+  ]
+} },
+{ "id": "point", "motion": {
+  "version": 1,
+  "name": "Zeigen",
+  "repeat": 1,
+  "poses": [
+    { "angles": [135, 100, 25, 90, 80, 170, 145, 180], "durationMs": 2160, "face": "point" },
+    { "angles": [135, 45, 45, 135, 0, 180, 0, 180], "durationMs": 160, "face": "idle" }
+  ]
+} },
+{ "id": "pushup", "motion": {
+  "version": 1,
+  "name": "Liegestütze",
+  "repeat": 1,
+  "poses": [
+    { "angles": [135, 45, 45, 135, 0, 180, 0, 180], "durationMs": 360, "face": "pushup" },
+    { "angles": [180, 45, 0, 135, 0, 90, 90, 180], "durationMs": 580 },
+    { "angles": [180, 45, 0, 135, 0, 180, 0, 180], "durationMs": 640 },
+    { "angles": [180, 45, 0, 135, 0, 90, 90, 180], "durationMs": 540 },
+    { "angles": [180, 45, 0, 135, 0, 180, 0, 180], "durationMs": 640 },
+    { "angles": [180, 45, 0, 135, 0, 90, 90, 180], "durationMs": 540 },
+    { "angles": [180, 45, 0, 135, 0, 180, 0, 180], "durationMs": 640 },
+    { "angles": [180, 45, 0, 135, 0, 90, 90, 180], "durationMs": 540 },
+    { "angles": [180, 45, 0, 135, 0, 180, 0, 180], "durationMs": 640 },
+    { "angles": [180, 45, 0, 135, 0, 90, 90, 180], "durationMs": 540 },
+    { "angles": [135, 45, 45, 135, 0, 180, 0, 180], "durationMs": 160, "face": "idle" }
+  ]
+} },
+{ "id": "bow", "motion": {
+  "version": 1,
+  "name": "Verbeugen",
+  "repeat": 1,
+  "poses": [
+    { "angles": [135, 45, 45, 135, 0, 180, 0, 180], "durationMs": 360, "face": "bow" },
+    { "angles": [180, 0, 0, 180, 0, 180, 0, 180], "durationMs": 760 },
+    { "angles": [180, 0, 0, 180, 0, 90, 90, 180], "durationMs": 3040 },
+    { "angles": [135, 45, 45, 135, 0, 180, 0, 180], "durationMs": 160, "face": "idle" }
+  ]
+} },
+{ "id": "cute", "motion": {
+  "version": 1,
+  "name": "Niedlich",
+  "repeat": 1,
+  "poses": [
+    { "angles": [135, 45, 45, 135, 0, 180, 0, 180], "durationMs": 360, "face": "cute" },
+    { "angles": [180, 20, 0, 160, 180, 0, 180, 0], "durationMs": 360 },
+    { "angles": [180, 20, 0, 160, 180, 0, 180, 45], "durationMs": 340 },
+    { "angles": [180, 20, 0, 160, 135, 0, 180, 0], "durationMs": 340 },
+    { "angles": [180, 20, 0, 160, 180, 0, 180, 45], "durationMs": 340 },
+    { "angles": [180, 20, 0, 160, 135, 0, 180, 0], "durationMs": 340 },
+    { "angles": [180, 20, 0, 160, 180, 0, 180, 45], "durationMs": 340 },
+    { "angles": [180, 20, 0, 160, 135, 0, 180, 0], "durationMs": 340 },
+    { "angles": [180, 20, 0, 160, 180, 0, 180, 45], "durationMs": 340 },
+    { "angles": [180, 20, 0, 160, 135, 0, 180, 0], "durationMs": 340 },
+    { "angles": [180, 20, 0, 160, 180, 0, 180, 45], "durationMs": 340 },
+    { "angles": [180, 20, 0, 160, 135, 0, 180, 0], "durationMs": 340 },
+    { "angles": [135, 45, 45, 135, 0, 180, 0, 180], "durationMs": 160, "face": "idle" }
+  ]
+} },
+{ "id": "freaky", "motion": {
+  "version": 1,
+  "name": "Verrückt",
+  "repeat": 1,
+  "poses": [
+    { "angles": [135, 45, 45, 135, 0, 180, 0, 180], "durationMs": 360, "face": "freaky" },
+    { "angles": [180, 0, 0, 180, 90, 0, 0, 180], "durationMs": 320 },
+    { "angles": [180, 0, 0, 180, 90, 25, 0, 180], "durationMs": 420 },
+    { "angles": [180, 0, 0, 180, 90, 0, 0, 180], "durationMs": 420 },
+    { "angles": [180, 0, 0, 180, 90, 25, 0, 180], "durationMs": 420 },
+    { "angles": [180, 0, 0, 180, 90, 0, 0, 180], "durationMs": 420 },
+    { "angles": [180, 0, 0, 180, 90, 25, 0, 180], "durationMs": 420 },
+    { "angles": [180, 0, 0, 180, 90, 0, 0, 180], "durationMs": 420 },
+    { "angles": [135, 45, 45, 135, 0, 180, 0, 180], "durationMs": 160, "face": "idle" }
+  ]
+} },
+{ "id": "worm", "motion": {
+  "version": 1,
+  "name": "Wurm",
+  "repeat": 1,
+  "poses": [
+    { "angles": [135, 45, 45, 135, 0, 180, 0, 180], "durationMs": 360, "face": "worm" },
+    { "angles": [180, 0, 0, 180, 90, 90, 90, 90], "durationMs": 360 },
+    { "angles": [180, 0, 0, 180, 45, 45, 135, 135], "durationMs": 380 },
+    { "angles": [180, 0, 0, 180, 135, 135, 45, 45], "durationMs": 380 },
+    { "angles": [180, 0, 0, 180, 45, 45, 135, 135], "durationMs": 380 },
+    { "angles": [180, 0, 0, 180, 135, 135, 45, 45], "durationMs": 380 },
+    { "angles": [180, 0, 0, 180, 45, 45, 135, 135], "durationMs": 380 },
+    { "angles": [180, 0, 0, 180, 135, 135, 45, 45], "durationMs": 380 },
+    { "angles": [180, 0, 0, 180, 45, 45, 135, 135], "durationMs": 380 },
+    { "angles": [180, 0, 0, 180, 135, 135, 45, 45], "durationMs": 380 },
+    { "angles": [180, 0, 0, 180, 45, 45, 135, 135], "durationMs": 380 },
+    { "angles": [180, 0, 0, 180, 135, 135, 45, 45], "durationMs": 380 },
+    { "angles": [135, 45, 45, 135, 0, 180, 0, 180], "durationMs": 160, "face": "idle" }
+  ]
+} },
+{ "id": "shake", "motion": {
+  "version": 1,
+  "name": "Schütteln",
+  "repeat": 1,
+  "poses": [
+    { "angles": [135, 45, 45, 135, 0, 180, 0, 180], "durationMs": 360, "face": "shake" },
+    { "angles": [135, 90, 45, 90, 0, 90, 90, 180], "durationMs": 320 },
+    { "angles": [135, 90, 45, 90, 45, 90, 90, 135], "durationMs": 340 },
+    { "angles": [135, 90, 45, 90, 0, 90, 90, 180], "durationMs": 340 },
+    { "angles": [135, 90, 45, 90, 45, 90, 90, 135], "durationMs": 340 },
+    { "angles": [135, 90, 45, 90, 0, 90, 90, 180], "durationMs": 340 },
+    { "angles": [135, 90, 45, 90, 45, 90, 90, 135], "durationMs": 340 },
+    { "angles": [135, 90, 45, 90, 0, 90, 90, 180], "durationMs": 340 },
+    { "angles": [135, 90, 45, 90, 45, 90, 90, 135], "durationMs": 340 },
+    { "angles": [135, 90, 45, 90, 0, 90, 90, 180], "durationMs": 340 },
+    { "angles": [135, 90, 45, 90, 45, 90, 90, 135], "durationMs": 340 },
+    { "angles": [135, 90, 45, 90, 0, 90, 90, 180], "durationMs": 340 },
+    { "angles": [135, 45, 45, 135, 0, 180, 0, 180], "durationMs": 160, "face": "idle" }
+  ]
+} },
+{ "id": "shrug", "motion": {
+  "version": 1,
+  "name": "Schulterzucken",
+  "repeat": 1,
+  "poses": [
+    { "angles": [135, 45, 45, 135, 0, 180, 0, 180], "durationMs": 360, "face": "dead" },
+    { "angles": [135, 45, 45, 135, 90, 90, 90, 90], "durationMs": 1080 },
+    { "angles": [135, 45, 45, 135, 180, 0, 180, 0], "durationMs": 1580, "face": "shrug" },
+    { "angles": [135, 45, 45, 135, 0, 180, 0, 180], "durationMs": 160, "face": "idle" }
+  ]
+} },
+{ "id": "dead", "motion": {
+  "version": 1,
+  "name": "Tot",
+  "repeat": 1,
+  "poses": [
+    { "angles": [135, 45, 45, 135, 0, 180, 0, 180], "durationMs": 360, "face": "dead" },
+    { "angles": [135, 45, 45, 135, 90, 90, 90, 90], "durationMs": 80 }
+  ]
+} },
+{ "id": "crab", "motion": {
+  "version": 1,
+  "name": "Krabbe",
+  "repeat": 1,
+  "poses": [
+    { "angles": [135, 45, 45, 135, 0, 180, 0, 180], "durationMs": 360, "face": "crab" },
+    { "angles": [90, 90, 90, 90, 0, 180, 45, 135], "durationMs": 160 },
+    { "angles": [90, 90, 90, 90, 45, 135, 0, 180], "durationMs": 380 },
+    { "angles": [90, 90, 90, 90, 0, 180, 45, 135], "durationMs": 380 },
+    { "angles": [90, 90, 90, 90, 45, 135, 0, 180], "durationMs": 380 },
+    { "angles": [90, 90, 90, 90, 0, 180, 45, 135], "durationMs": 380 },
+    { "angles": [90, 90, 90, 90, 45, 135, 0, 180], "durationMs": 380 },
+    { "angles": [90, 90, 90, 90, 0, 180, 45, 135], "durationMs": 380 },
+    { "angles": [90, 90, 90, 90, 45, 135, 0, 180], "durationMs": 380 },
+    { "angles": [90, 90, 90, 90, 0, 180, 45, 135], "durationMs": 380 },
+    { "angles": [90, 90, 90, 90, 45, 135, 0, 180], "durationMs": 380 },
+    { "angles": [90, 90, 90, 90, 0, 180, 45, 135], "durationMs": 380 },
+    { "angles": [135, 45, 45, 135, 0, 180, 0, 180], "durationMs": 160, "face": "idle" }
+  ]
+} },
+{ "id": "forward", "motion": {
+  "version": 1,
+  "name": "Vorwärts",
+  "repeat": 0,
+  "poses": [
+    { "angles": [170, 18, 78, 106, 14, 143, 10, 148], "durationMs": 180, "face": "walk" },
+    { "angles": [170, 18, 78, 106, 42, 171, 38, 176], "durationMs": 180 },
+    { "angles": [102, 76, 10, 164, 42, 171, 38, 176], "durationMs": 180 },
+    { "angles": [102, 76, 10, 164, 14, 143, 10, 148], "durationMs": 180 }
+  ]
+} },
+{ "id": "backward", "motion": {
+  "version": 1,
+  "name": "Rückwärts",
+  "repeat": 0,
+  "poses": [
+    { "angles": [102, 76, 10, 164, 14, 143, 10, 148], "durationMs": 180, "face": "walk" },
+    { "angles": [102, 76, 10, 164, 42, 171, 38, 176], "durationMs": 180 },
+    { "angles": [170, 18, 78, 106, 42, 171, 38, 176], "durationMs": 180 },
+    { "angles": [170, 18, 78, 106, 14, 143, 10, 148], "durationMs": 180 }
+  ]
+} },
+{ "id": "left", "motion": {
+  "version": 1,
+  "name": "Linksdrehen",
+  "repeat": 0,
+  "poses": [
+    { "angles": [166, 18, 12, 160, 14, 143, 10, 148], "durationMs": 180, "face": "walk" },
+    { "angles": [166, 18, 12, 160, 42, 171, 38, 176], "durationMs": 180 },
+    { "angles": [102, 76, 78, 106, 42, 171, 38, 176], "durationMs": 180 },
+    { "angles": [102, 76, 78, 106, 14, 143, 10, 148], "durationMs": 180 }
+  ]
+} },
+{ "id": "right", "motion": {
+  "version": 1,
+  "name": "Rechtsdrehen",
+  "repeat": 0,
+  "poses": [
+    { "angles": [102, 76, 78, 106, 14, 143, 10, 148], "durationMs": 180, "face": "walk" },
+    { "angles": [102, 76, 78, 106, 42, 171, 38, 176], "durationMs": 180 },
+    { "angles": [170, 18, 10, 164, 42, 171, 38, 176], "durationMs": 180 },
+    { "angles": [170, 18, 10, 164, 14, 143, 10, 148], "durationMs": 180 }
+  ]
+} }
+]

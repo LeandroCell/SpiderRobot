@@ -28,6 +28,7 @@ test('uploads every editor file compressed, the start page last', async () => {
   const names = await deployEditor(url, await login(url, FAKE_PASSWORD));
   assert.equal(names.at(-1), 'index.html');
   assert.deepEqual([...robot.files.keys()], names.map((name) => `${name}.gz`));
+  assert.ok(names.includes('templates.json'));
   assert.match(gunzipSync(robot.files.get('index.html.gz')).toString(), /<title>SpiderRobot/);
 });
 
