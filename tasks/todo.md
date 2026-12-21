@@ -122,9 +122,9 @@ Offen:
 - Ein echter Stromausfall beim Speichern ist nur mit einer Attrappe getestet.
 - Wer ohne Anmeldung eine große Seite abruft und nicht liest, kann den Webserver laut Quelltext länger als
   3 Sekunden aufhalten (seit M1, nicht nachgestellt).
-- Der Chip startete am 2026-12-21 einige Minuten lang etwa alle 2 Sekunden neu und fing sich dann von selbst. Dabei
-  lief eine Prüf-Firmware, die den Dateispeicher bei jedem Start leert. Ursache ungeklärt, möglich ist die
-  Stromversorgung über USB. Mit der richtigen Firmware trat es bei 5 Neustarts nicht auf.
+- Am 2026-12-21 startete der Chip zweimal minutenlang alle ein bis zwei Sekunden neu, auch mit der richtigen
+  Firmware. Nach dem Wechsel von USB-Kabel und Anschluss lief er 4 Minuten ohne Ausfall. Das spricht für die
+  Stromversorgung, bewiesen ist es nicht. Tritt es wieder auf: `esp_reset_reason()` im Status ausgeben.
 
 **Kontrollpunkt M2:** `pruefer`, Gestaltung im laufenden Programm, Handy, Test am Chip, Bericht.
 
