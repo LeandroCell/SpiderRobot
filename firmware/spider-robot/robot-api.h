@@ -460,9 +460,11 @@ void receiveEditorFile() {
     const size_t freeBytes = LittleFS.totalBytes() - LittleFS.usedBytes();
     const size_t userBytes = countUserBytes();
     const size_t reserved = userBytes < RESERVED_FOR_USER_DATA ? RESERVED_FOR_USER_DATA - userBytes : 0;
-    const int available = freeBytes > reserved ? freeBytes - reserved : 0;
-    if (!acceptBody(available)) return;
-    if (!isEditorFileName(lastPathPart().c_str())) {
+    const bool isNameValid = isEditorFileName(lastPathPart().c_str());
+    const String path = "/www/" + lastPathPart();
+    const size_t replacedBytes = isNameValid && LittleFS.exists(path) ? LittleFS.open(path).size() : 0;
+    if (!acceptBody(editorFileLimit(freeBytes, replacedBytes, reserved))) return;
+    if (!isNameValid) {
       refuseBody(422, "VALIDATION_ERROR", "Dateiname ist ungültig");
       return;
     }

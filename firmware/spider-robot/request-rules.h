@@ -50,3 +50,10 @@ inline bool isWifiInput(const char* ssid, const char* password) {
   const size_t passwordLength = strlen(password);
   return ssidLength >= 1 && ssidLength <= 32 && (passwordLength == 0 || (passwordLength >= 8 && passwordLength <= 63));
 }
+
+// So groß darf eine Editor-Datei höchstens sein. Während des Ladens liegen alte und neue Fassung nebeneinander,
+// danach nur noch die neue. Erst dann muss der Platz für eigene Bewegungen wieder frei sein.
+inline size_t editorFileLimit(size_t freeBytes, size_t replacedBytes, size_t reservedBytes) {
+  const size_t freeAfterwards = freeBytes + replacedBytes;
+  return std::min(freeBytes, freeAfterwards > reservedBytes ? freeAfterwards - reservedBytes : 0);
+}

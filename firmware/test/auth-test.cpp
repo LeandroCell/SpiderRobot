@@ -167,5 +167,11 @@ int main() {
   CHECK(!isSesameCommand("stop"));
   CHECK(!isSesameCommand(""));
 
+  // Ein Update der größten Editor-Datei braucht keinen doppelten Platz neben der Reserve.
+  CHECK(editorFileLimit(700, 0, 500) == 200);
+  CHECK(editorFileLimit(700, 290, 500) == 490);
+  CHECK(editorFileLimit(200, 600, 500) == 200);
+  CHECK(editorFileLimit(300, 100, 500) == 0);
+
   std::puts("ok auth-test");
 }
