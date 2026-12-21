@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { request as httpRequest } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
+import { motionCommands } from '../editor/playback.js';
 import { deployEditor, deployFirmware, login, readRobotPassword } from './deploy.mjs';
 import { readFirmwareBuildId } from './firmware-image.mjs';
 
@@ -143,6 +144,65 @@ const checks = {
     await sleep(3000);
     assert(!await getStatus().catch(() => null), 'Roboter hat die Verbindung nicht getrennt');
     await waitForStatus((status) => status.networkConnected, 90_000);
+  },
+  async 'Eigene Bewegung: Start, Soll-Winkel wie im Editor, Stopp'() {
+    const id = 'check-robot-playback';
+    // Jede Pose stellt alle Servos anders, so ist jeder Zwischenstand eindeutig.
+    const poses = Array.from({ length: 12 }, (_, i) => ({ angles: Array.from({ length: 8 }, (_, s) => 10 * i + s), durationMs: 250 }));
+    const motion = { version: 1, name: 'Prüfung', repeat: 1, poses };
+    const states = [];
+    for (const { timeMs, type, servo, angle } of motionCommands(motion, 20)) {
+      if (type === 'servo') states.push({ timeMs, angles: Object.assign([...(states.at(-1)?.angles ?? [])], { [servo]: angle }) });
+    }
+    try {
+      assert((await call('PUT', `/api/motions/${id}`, motion)).ok, 'Speichern gescheitert');
+      const requested = performance.now();
+      assert((await call('POST', '/api/playback', { motion: id })).ok, 'Start abgelehnt');
+      const answered = performance.now();
+      assert((await getStatus()).currentMotion === id, 'Start wird nicht gemeldet');
+      console.log(`  Start gemeldet nach ${Math.round(performance.now() - requested)} ms`);
+      assert(performance.now() - requested < 1000, 'Start zu spät gemeldet');
+
+      let samples = 0;
+      let largestShiftMs = 0;
+      for (let status; status?.currentMotion !== '';) {
+        const asked = performance.now() - answered;
+        status = await getStatus();
+        const received = performance.now() - requested;
+        // Vor Ende des ersten Durchlaufs aller acht Servos stehen noch alte Winkel dabei.
+        const index = states.findIndex(({ angles }) => angles.length === 8 && String(angles) === String(status.angles));
+        if (index < 0) {
+          assert(asked < 300, `Winkel kommen im Editor nicht vor: ${status.angles}`);
+          continue;
+        }
+        const shownUntil = states[index + 1]?.timeMs ?? Infinity;
+        largestShiftMs = Math.max(largestShiftMs, states[index].timeMs - received, asked - shownUntil);
+        samples++;
+      }
+      console.log(`  ${samples} Stichproben, höchstens ${Math.round(largestShiftMs)} ms neben dem Ablauf im Editor`);
+      assert(samples > 20 && largestShiftMs < 250, 'Ablauf weicht vom Editor ab');
+      assert(String((await getStatus()).angles) === String(poses.at(-1).angles), 'falsche Endstellung');
+
+      await call('PUT', `/api/motions/${id}`, { ...motion, repeat: 0 });
+      const durations = [];
+      for (let i = 0; i < 10; i++) {
+        await call('POST', '/api/playback', { motion: id });
+        await sleep(300 + 37 * i);
+        const before = performance.now();
+        await call('POST', '/api/stop');
+        durations.push(performance.now() - before);
+        const { angles, currentMotion } = await getStatus();
+        await sleep(400);
+        assert(currentMotion === '', 'Bewegung läuft noch');
+        assert(String((await getStatus()).angles) === String(angles), 'Winkel ändern sich nach dem Stopp');
+      }
+      durations.sort((a, b) => a - b);
+      console.log(`  Antwort auf 10 Stopps: Mitte ${Math.round(durations[5])} ms, höchstens ${Math.round(durations[9])} ms`);
+      assert(durations[5] < 100, 'Stopp ist zu langsam');
+    } finally {
+      await call('POST', '/api/stop');
+      await call('DELETE', `/api/motions/${id}`);
+    }
   },
   async 'Stopp hält eine laufende Bewegung an'() {
     await call('POST', '/api/command', { command: 'dance' });

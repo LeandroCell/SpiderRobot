@@ -115,5 +115,10 @@ int main() {
     CHECK(!isMotionId(id));
   }
 
+  CHECK(isSesameCommand("wave"));
+  CHECK(isSesameCommand("right"));
+  CHECK(!isSesameCommand("stop"));
+  CHECK(!isSesameCommand(""));
+
   std::puts("ok auth-test");
 }

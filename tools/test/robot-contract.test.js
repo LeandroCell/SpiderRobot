@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { after, before, test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { readRobotPassword } from '../deploy.mjs';
 import { createFakeRobot, FAKE_PASSWORD } from '../fake-robot.mjs';
 
@@ -39,7 +40,7 @@ async function assertError(response, status, code) {
 }
 
 const PROTECTED = [
-  ['POST', '/api/command'], ['GET', '/api/motions'], ['GET', '/api/motions/a'], ['PUT', '/api/motions/a'], ['DELETE', '/api/motions/a'], ['GET', '/api/wifi'], ['GET', '/api/wifi/scan'], ['PUT', '/api/wifi'],
+  ['POST', '/api/command'], ['GET', '/api/motions'], ['GET', '/api/motions/a'], ['PUT', '/api/motions/a'], ['DELETE', '/api/motions/a'], ['POST', '/api/playback'], ['GET', '/api/wifi'], ['GET', '/api/wifi/scan'], ['PUT', '/api/wifi'],
   ['DELETE', '/api/wifi'], ['POST', '/api/firmware'], ['PUT', '/api/editor-files/app.js.gz'], ['GET', '/api/missing'],
 ];
 
@@ -163,6 +164,78 @@ test('refuses unexpected motion ids', async () => {
       const body = method === 'PUT' ? motionFixture('valid/wave') : undefined;
       await assertError(await call(method, motionPath(id), { headers, body }), 422, 'VALIDATION_ERROR');
     }
+  }
+});
+
+async function waitForStatus(isWanted, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const status = await (await call('GET', '/api/status')).json();
+    if (isWanted(status)) return status;
+    await sleep(20);
+  }
+  assert.fail('Zeit abgelaufen');
+}
+
+test('plays a stored motion to its end', async (t) => {
+  const headers = { authorization };
+  t.after(() => call('DELETE', motionPath('contract-test'), { headers }));
+  await call('PUT', motionPath('contract-test'), { headers, body: motionFixture('valid/repeated') });
+  assert.equal((await post('/api/playback', { motion: 'contract-test' }, headers)).status, 200);
+  const running = await (await call('GET', '/api/status')).json();
+  assert.equal(running.currentMotion, 'contract-test');
+  assert.equal(running.currentCommand, '');
+  const done = await waitForStatus((status) => status.currentMotion === '', 4000);
+  assert.deepEqual(done.angles, [45, 90, 90, 90, 90, 90, 135, 90]);
+  assert.equal(done.currentFace, 'happy');
+});
+
+test('stops a stored motion without a login and keeps the angles', async (t) => {
+  const headers = { authorization };
+  t.after(() => call('DELETE', motionPath('contract-test'), { headers }));
+  await call('PUT', motionPath('contract-test'), { headers, body: motionFixture('valid/endless') });
+  await post('/api/playback', { motion: 'contract-test' }, headers);
+  await waitForStatus((status) => status.angles[1] === 0, 2000);
+  await post('/api/stop');
+  const stopped = await (await call('GET', '/api/status')).json();
+  assert.equal(stopped.currentMotion, '');
+  await sleep(400);
+  assert.deepEqual((await (await call('GET', '/api/status')).json()).angles, stopped.angles);
+});
+
+test('a stored motion and a Sesame motion replace each other', async (t) => {
+  const headers = { authorization };
+  t.after(async () => {
+    await post('/api/stop');
+    await call('DELETE', motionPath('contract-test'), { headers });
+  });
+  const current = async () => {
+    const { currentMotion, currentCommand } = await (await call('GET', '/api/status')).json();
+    return [currentMotion, currentCommand];
+  };
+  await call('PUT', motionPath('contract-test'), { headers, body: motionFixture('valid/endless') });
+  assert.equal((await post('/api/playback', { command: 'dance' }, headers)).status, 200);
+  assert.deepEqual(await current(), ['', 'dance']);
+  await post('/api/playback', { motion: 'contract-test' }, headers);
+  assert.deepEqual(await current(), ['contract-test', '']);
+  await post('/api/command', { command: 'dance' }, headers);
+  assert.deepEqual(await current(), ['', 'dance']);
+});
+
+test('starting a Sesame motion again while it runs does not cancel it', async (t) => {
+  t.after(() => post('/api/stop'));
+  await post('/api/playback', { command: 'wave' }, { authorization });
+  await sleep(300);
+  await post('/api/playback', { command: 'wave' }, { authorization });
+  await sleep(500);
+  assert.equal((await (await call('GET', '/api/status')).json()).currentCommand, 'wave');
+});
+
+test('refuses to play what does not exist', async () => {
+  const headers = { authorization };
+  await assertError(await post('/api/playback', { motion: 'missing' }, headers), 404, 'NOT_FOUND');
+  for (const body of ['', '{}', { motion: 1 }, { motion: '../a' }, { command: 'fly' }, { command: 'wave', motion: 'a' }]) {
+    await assertError(await post('/api/playback', body, headers), 422, 'VALIDATION_ERROR');
   }
 });
 

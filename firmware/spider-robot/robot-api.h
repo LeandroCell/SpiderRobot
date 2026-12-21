@@ -144,6 +144,7 @@ void handleApiCommand() {
     if (command == "stop") {
       stopMotion();
     } else {
+      player.stop();
       currentCommand = command;
       exitIdle();
     }
@@ -162,6 +163,8 @@ struct StoredMotion {
 // Beim Start gelesen: Alle Dateien zu öffnen dauert zu lange, solange jemand auf Stopp drücken könnte.
 std::vector<StoredMotion> storedMotions;
 Motion checkedMotion;  // für Prüfungen, zu groß für den Stack
+Motion playedMotion;
+String playedMotionId;
 
 String motionPath(const String& id) {
   return "/motions/" + id + ".json";
@@ -255,6 +258,52 @@ void handleDeleteMotion() {
     storedMotions.erase(stored);
   }
   sendOk();
+}
+
+// {"motion":"winken"} für eine eigene oder {"command":"wave"} für eine Sesame-Bewegung
+void handlePlayback() {
+  JsonDocument request;
+  const bool isJson = !deserializeJson(request, requestBody);
+  const char* motion = request["motion"].as<const char*>();
+  const char* command = request["command"].as<const char*>();
+  const bool isValid = isJson && (motion ? !command && isMotionId(motion) : command && isSesameCommand(command));
+  if (!isValid) {
+    sendError(422, "VALIDATION_ERROR", "Unbekannte Bewegung");
+    return;
+  }
+  if (motion && findStoredMotion(motion) == storedMotions.end()) {
+    sendError(404, "NOT_FOUND", "Bewegung nicht gefunden");
+    return;
+  }
+  player.stop();  // playedMotion wird gleich überschrieben
+  if (command) {
+    // Kein stopMotion(): Eine auslaufende Sesame-Bewegung würde denselben Befehl gleich wieder löschen.
+    currentCommand = command;
+  } else if (loadMotion(motionPath(motion), playedMotion)) {
+    playedMotionId = motion;
+    startOwnMotion(playedMotion, millis());
+  } else {
+    sendError(500, "STORAGE_ERROR", "Bewegung ist beschädigt");
+    return;
+  }
+  exitIdle();
+  recordInput();
+  sendOk();
+}
+
+// Nur aus loop() aufrufen: Dann ist eine vorher laufende Sesame-Bewegung sicher beendet.
+void updatePlayback() {
+  MotionCommand command;
+  while (player.next(millis(), command)) {
+    if (!command.face) {
+      writeServo(command.servo, command.angle);
+    } else if (strcmp(command.face, "idle") == 0) {
+      enterIdle();  // mit Blinzeln, wie nach einer Sesame-Bewegung
+    } else {
+      exitIdle();
+      setFaceWithMode(command.face, FACE_ANIM_LOOP);
+    }
+  }
 }
 
 // ---------- Heimnetz ----------
@@ -434,6 +483,7 @@ void registerRoutes() {
   onBody("/api/stop", HTTP_POST, handleStop);
   onBody("/api/command", HTTP_POST, handleApiCommand);
 
+  onBody("/api/playback", HTTP_POST, handlePlayback);
   server.on("/api/motions", HTTP_GET, handleListMotions);
   server.on(UriBraces("/api/motions/{}"), HTTP_GET, handleGetMotion);
   onBody(UriBraces("/api/motions/{}"), HTTP_PUT, handlePutMotion);

@@ -1,7 +1,8 @@
 #pragma once
-// Alle Servo-Befehle der Bewegungen laufen hier durch. Nach stopMotion() kommt keiner mehr an.
+// Alle Servo-Befehle der Sesame-Bewegungen laufen hier durch. Nach stopMotion() kommt keiner mehr an.
 
 #include <Arduino.h>
+#include "motion-player.h"
 
 extern String currentCommand;
 extern int motorCurrentDelay;
@@ -10,16 +11,25 @@ void serviceRobot();                          // bedient Webserver, DNS und Gesi
 void runStandPose(int face);
 
 inline bool motionStopped = false;
+inline MotionPlayer player;  // spielt eigene Bewegungen, wird in loop() abgefragt
 
 // Die laufende Bewegung endet von selbst: Wartezeiten und Servo-Befehle entfallen ab jetzt.
 inline void stopMotion() {
   currentCommand = "";
   motionStopped = true;
+  player.stop();
 }
 
-// Vor jedem neuen Befehl aufrufen, nie während einer laufenden Bewegung.
+// Vor jedem neuen Sesame-Befehl aufrufen, nie während einer laufenden Sesame-Bewegung.
 inline void allowMotion() {
+  player.stop();
   motionStopped = false;
+}
+
+// motion muss bis zum Ende oder Stopp unverändert bleiben.
+inline void startOwnMotion(const Motion& motion, unsigned long now) {
+  stopMotion();
+  player.start(motion, now, motorCurrentDelay);
 }
 
 inline void delayWithFace(unsigned long ms) {

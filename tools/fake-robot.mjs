@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { parseMotion } from '../editor/motion.js';
+import { motionCommands } from '../editor/playback.js';
 import { readFirmwareBuildId } from './firmware-image.mjs';
 
 export const FAKE_PASSWORD = 'simulierter-roboter';
@@ -9,7 +10,13 @@ const SESSION_SECONDS = 12 * 60 * 60;
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_MS = 30_000;
 const MAX_STORED_MOTIONS = 32;
+const SERVO_GAP_MS = 20;
+const SESAME_COMMANDS = [
+  'forward', 'backward', 'left', 'right', 'rest', 'stand', 'wave', 'dance', 'swim', 'point', 'pushup', 'bow', 'cute',
+  'freaky', 'worm', 'shake', 'shrug', 'dead', 'crab',
+];
 const WIFI_CONNECT_MS = 1200;
+const MOTION_ID = /^[a-z0-9-]{1,32}$/;
 const NETWORKS = [
   { ssid: 'Heimnetz', rssi: -48, secure: true },
   { ssid: 'Gastnetz', rssi: -71, secure: false },
@@ -52,11 +59,13 @@ export function createFakeRobot({ password = FAKE_PASSWORD } = {}) {
     freeHeapBytes: 150_000,
     angles: Array(8).fill(null),
     currentCommand: '',
+    currentMotion: '',
     currentFace: 'rest',
     networkConnected: false,
     apIP: '192.168.4.1',
   };
   const wifi = { connected: false, connecting: false, savedSsid: '' };
+  let playback = null; // { startMs, commands, next }
   let failedAttempts = 0;
   let lockedUntil = 0;
 
@@ -77,8 +86,37 @@ export function createFakeRobot({ password = FAKE_PASSWORD } = {}) {
     return { token, expiresInSeconds: SESSION_SECONDS };
   }
 
+  /** Holt nach, was seit der letzten Anfrage fällig war. */
+  function updatePlayback() {
+    while (playback && playback.startMs + playback.next.timeMs <= Date.now()) {
+      const { type, servo, angle, face } = playback.next;
+      if (type === 'servo') status.angles[servo] = angle;
+      if (type === 'face') status.currentFace = face;
+      if (type === 'end') stop();
+      else playback.next = playback.commands.next().value;
+    }
+  }
+
   function stop() {
+    playback = null;
     status.currentCommand = '';
+    status.currentMotion = '';
+    return { ok: true };
+  }
+
+  async function play(req) {
+    const { motion: id, command: name } = await readJson(req);
+    const isValid = typeof id === 'string' ? typeof name !== 'string' && MOTION_ID.test(id) : SESAME_COMMANDS.includes(name);
+    if (!isValid) throw new ApiError(422, 'VALIDATION_ERROR', 'Unbekannte Bewegung');
+    if (typeof id === 'string' && !motions.has(id)) throw new ApiError(404, 'NOT_FOUND', 'Bewegung nicht gefunden');
+    stop();
+    if (typeof id !== 'string') {
+      status.currentCommand = name;
+      return { ok: true };
+    }
+    const commands = motionCommands(parseMotion(motions.get(id)), SERVO_GAP_MS);
+    playback = { startMs: Date.now(), commands, next: commands.next().value };
+    status.currentMotion = id;
     return { ok: true };
   }
 
@@ -88,7 +126,10 @@ export function createFakeRobot({ password = FAKE_PASSWORD } = {}) {
       throw new ApiError(400, 'INVALID_JSON', 'command oder face fehlt');
     }
     if (typeof face === 'string') status.currentFace = face;
-    if (typeof name === 'string') status.currentCommand = name === 'stop' ? '' : name;
+    if (typeof name === 'string') {
+      stop();
+      if (name !== 'stop') status.currentCommand = name;
+    }
     return { ok: true };
   }
 
@@ -98,7 +139,7 @@ export function createFakeRobot({ password = FAKE_PASSWORD } = {}) {
 
   async function motionFile(req, id) {
     const content = await readBody(req, MAX_BODY_BYTES);
-    if (!/^[a-z0-9-]{1,32}$/.test(id)) throw new ApiError(422, 'VALIDATION_ERROR', 'Kennung der Bewegung ist ungültig');
+    if (!MOTION_ID.test(id)) throw new ApiError(422, 'VALIDATION_ERROR', 'Kennung der Bewegung ist ungültig');
     if (req.method === 'GET') {
       if (!motions.has(id)) throw new ApiError(404, 'NOT_FOUND', 'Bewegung nicht gefunden');
       return motions.get(id);
@@ -161,12 +202,14 @@ export function createFakeRobot({ password = FAKE_PASSWORD } = {}) {
   async function answer(req) {
     const path = req.url.split('?')[0];
     const route = `${req.method} ${path}`;
+    updatePlayback();
     if (route === 'GET /api/status') return status;
     if (route === 'POST /api/stop') return stop();
     if (route === 'POST /api/session') return login(req);
     if (!((sessions.get(req.headers.authorization) ?? 0) > Date.now())) throw new ApiError(401, 'UNAUTHORIZED', 'Anmeldung nötig');
 
     if (route === 'POST /api/command') return command(req);
+    if (route === 'POST /api/playback') return play(req);
     if (route === 'GET /api/motions') return listMotions();
     const motion = /^(?:GET|PUT|DELETE) \/api\/motions\/([^/]*)$/.exec(route);
     if (motion) return motionFile(req, motion[1]);

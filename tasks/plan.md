@@ -101,6 +101,11 @@ Fehler haben immer dieselbe Form: `{"error":{"code":"VALIDATION_ERROR","message"
 `GET /api/motions` liefert `{"motions":[{"id":"winken","name":"Winken"}]}`. `name` ist `null`, wenn die Datei beschädigt
 ist; so lässt sie sich noch löschen. Die Reihenfolge ist nicht festgelegt.
 
+`POST /api/playback` nimmt `{"motion":"winken"}` für eine eigene oder `{"command":"wave"}` für eine
+Sesame-Bewegung. Der Status nennt die laufende in `currentMotion` oder `currentCommand`. Eigene Bewegungen
+spielt der Chip aus dem Arbeitsspeicher: Speichern oder Löschen ändert eine laufende nicht. Am Ende bleiben
+letzte Pose und letztes Gesicht stehen.
+
 `PUT` und `DELETE` dürfen gefahrlos wiederholt werden. Die alten Sesame-Adressen bleiben, verlangen
 aber ebenfalls die Anmeldung; nur Stopp ist frei.
 

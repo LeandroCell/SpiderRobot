@@ -29,8 +29,8 @@ void serviceRobot() {
 }
 
 // Die Prüfzahlen stammen aus der unveränderten Sesame-Fassung. Weicht eine ab, bewegt sich der Roboter anders.
-struct Motion { const char* command; std::function<void()> run; uint32_t fingerprint; bool isEndless = false; };
-static const std::vector<Motion> motions = {
+struct SesameMotion { const char* command; std::function<void()> run; uint32_t fingerprint; bool isEndless = false; };
+static const std::vector<SesameMotion> motions = {
   {"rest", runRestPose, 0x1f047e55},
   {"stand", [] { runStandPose(1); }, 0xc9d66c05},
   {"wave", runWavePose, 0x2acc9d34},
@@ -52,7 +52,7 @@ static const std::vector<Motion> motions = {
   {"right", runTurnRight, 0x67cb737b, true},
 };
 
-static void play(const Motion& motion, unsigned long stopTime, unsigned long switchTime = -1) {
+static void play(const SesameMotion& motion, unsigned long stopTime, unsigned long switchTime = -1) {
   now = 0; stopAt = stopTime; switchAt = switchTime;
   writes.clear();
   fingerprint = 2166136261u;
@@ -63,7 +63,7 @@ static void play(const Motion& motion, unsigned long stopTime, unsigned long swi
 
 int main() {
   CHECK(motions.size() == 19);
-  for (const Motion& motion : motions) {
+  for (const SesameMotion& motion : motions) {
     play(motion, -1, motion.isEndless ? 5000 : -1);
     CHECK(fingerprint == motion.fingerprint);
     for (unsigned long stopTime = 5; stopTime < 12000; stopTime += 35) {
@@ -87,6 +87,23 @@ int main() {
   const size_t stoppedWrites = writes.size();
   play({"wave", runWavePose, 0}, -1);
   CHECK(writes.size() > stoppedWrites);
+
+  // Eigene Bewegung und Sesame-Bewegung lösen einander ab, nie laufen beide.
+  static Motion own = {};
+  own.poseCount = 1;
+  own.poses[0].durationMs = 1000;
+  play({"wave", runWavePose, 0}, 300);
+  startOwnMotion(own, now);
+  CHECK(player.isPlaying());
+  CHECK(motionStopped);  // eine noch laufende Sesame-Bewegung bewegt kein Servo mehr
+  stopMotion();
+  CHECK(!player.isPlaying());
+  currentCommand = "wave";
+  startOwnMotion(own, now);
+  CHECK(currentCommand == "");
+  allowMotion();
+  CHECK(!player.isPlaying());
+  CHECK(!motionStopped);
 
   std::puts("ok stop-test");
 }

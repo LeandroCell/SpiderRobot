@@ -24,6 +24,16 @@ inline bool isEditorFileName(const char* name) {
   return true;
 }
 
+// Befehle, die loop() in spider-robot.ino kennt.
+inline bool isSesameCommand(const char* command) {
+  static const char* const COMMANDS[] = {"forward", "backward", "left", "right", "rest", "stand", "wave", "dance", "swim", "point",
+                                         "pushup", "bow", "cute", "freaky", "worm", "shake", "shrug", "dead", "crab"};
+  for (const char* known : COMMANDS) {
+    if (strcmp(command, known) == 0) return true;
+  }
+  return false;
+}
+
 // Kennung einer eigenen Bewegung, zugleich ihr Dateiname.
 inline bool isMotionId(const char* id) {
   const size_t length = strlen(id);

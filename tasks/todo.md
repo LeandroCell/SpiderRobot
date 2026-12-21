@@ -64,7 +64,7 @@ Für jede Aufgabe gilt: Tests zuerst, `npm run check` grün, Änderungen gelesen
   - Fertig: 32 Bewegungen überstehen einen Neustart. Ein Stromausfall beim Speichern zerstört keine alte Datei.
   - Prüfen: Schnittstellen-Tests gegen Simulation und Chip
   - Braucht: T5, T10
-- [ ] **T13 Abspielen auf dem Chip**
+- [x] **T13 Abspielen auf dem Chip**
   - Fertig: Start innerhalb von 1 Sekunde gemeldet, Stopp innerhalb von 100 ms, Soll-Winkel stimmen mit dem Editor überein.
   - Prüfen: Messskript am Chip
   - Braucht: T6, T11, T12

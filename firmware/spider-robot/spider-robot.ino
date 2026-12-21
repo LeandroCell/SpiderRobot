@@ -219,6 +219,7 @@ int getFaceFpsForName(const String& faceName);
 void handleGetSettings();
 void handleSetSettings();
 void handleGetStatus();
+extern String playedMotionId;
 void updateWifiInfoScroll();
 void recordInput();
 void handleWifiScan();
@@ -237,6 +238,7 @@ void handleRoot() {
 
 void handleCommandWeb() {
   // We send 200 OK immediately so the web browser doesn't hang waiting for animation to finish
+  if (server.hasArg("pose") || server.hasArg("go")) player.stop();
   if (server.hasArg("pose")) {
     currentCommand = server.arg("pose");
     recordInput();
@@ -258,6 +260,7 @@ void handleCommandWeb() {
     int motorNum = server.arg("motor").toInt();
     int servoIdx = servoNameToIndex(server.arg("motor"));
     int angle = server.arg("value").toInt();
+    player.stop();  // sonst ließe die eigene Bewegung dieses Servo an der falschen Stelle stehen
     if (motorNum >= 1 && motorNum <= 8 && angle >= 0 && angle <= 180) {
       writeServo(motorNum - 1, angle); // Convert 1-based to 0-based index
       recordInput();
@@ -307,6 +310,7 @@ void handleGetStatus() {
   }
   json += "],";
   json += "\"currentCommand\":\"" + jsonEscape(currentCommand) + "\",";
+  json += "\"currentMotion\":\"" + (player.isPlaying() ? playedMotionId : String("")) + "\",";
   json += "\"currentFace\":\"" + jsonEscape(currentFaceName) + "\",";
   json += "\"networkConnected\":" + String(networkConnected ? "true" : "false") + ",";
   json += "\"apIP\":\"" + WiFi.softAPIP().toString() + "\"";
@@ -614,6 +618,7 @@ void loop() {
   updateWifiSetup();
   updateIdleBlink();
   updateWifiInfoScroll();
+  updatePlayback();
 
   if (currentCommand != "") {
     allowMotion();
