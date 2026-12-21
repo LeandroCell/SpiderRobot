@@ -48,9 +48,14 @@ Stopp-Sperre. Das ist die einzige Stelle, durch die alle Servo-Befehle laufen.
 |---|---|
 | `motion` | Format, Prüfung, Zeitablauf (gleiche Regeln wie `motion_player`) |
 | `history` | Rückgängig und Wiederholen |
+| `draft`, `motion-edit` | geöffnete Bewegung und ihre Änderungen |
+| `library` | eigene Bewegungen in diesem Browser |
 | `robot-client` | einzige Stelle, die mit dem Roboter spricht |
-| `scene` | 3D-Roboter, kennt nur acht Winkel |
-| `ui` | Posenleiste, Regler, Dialoge |
+| `robot-library` | gleicht Browser und Roboter ab, überschreibt nie unbemerkt eine fremde Fassung |
+| `robot-motions` | Laden, Abspielen, Löschen auf dem Roboter, wartet bei Bedarf auf die Anmeldung |
+| `robot-pose`, `robot-model`, `scene` | 3D-Roboter, kennt nur acht Winkel |
+| `draft-view`, `pose-strip`, `pose-panel`, `library-panel`, `live-panel`, `robot-panel` | Oberfläche |
+| `app` | verbindet alles, verdrahtet Stopp zuerst |
 
 ### Datenformat einer Bewegung
 

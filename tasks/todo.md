@@ -103,7 +103,7 @@ Für T15 bis T19 vorhanden:
 - `editor/playback.js`: `motionCommands(motion, gapMs)` liefert Posen, Servo-Befehle und Gesichter mit Zeitpunkt.
   Endlose Bewegungen liefern endlos viele Ereignisse.
 - `editor/templates.json`: die 19 Vorlagen als `[{ id, motion }]`.
-- Schnittstelle `/api/motions` und `/api/playback`, auch im simulierten Roboter. `robot-client.js` kennt sie noch nicht.
+- Schnittstelle `/api/motions` und `/api/playback`, auch im simulierten Roboter.
 
 Entscheidungen, Einzelheiten in `plan.md`:
 
@@ -116,8 +116,6 @@ Entscheidungen, Einzelheiten in `plan.md`:
 
 Offen:
 
-- `GET /api/motions` liefert `name: null` für beschädigte Dateien. T18 muss das anzeigen, der simulierte Roboter
-  kennt den Fall nicht.
 - Speichern hält den Webserver bis zu 0,4 Sekunden auf, so lange wartet auch ein Stopp.
 - Ein echter Stromausfall beim Speichern ist nur mit einer Attrappe getestet.
 - Wer ohne Anmeldung eine große Seite abruft und nicht liest, kann den Webserver laut Quelltext länger als
@@ -126,7 +124,31 @@ Offen:
   Firmware. Nach dem Wechsel von USB-Kabel und Anschluss lief er 4 Minuten ohne Ausfall. Das spricht für die
   Stromversorgung, bewiesen ist es nicht. Tritt es wieder auf: `esp_reset_reason()` im Status ausgeben.
 
-**Kontrollpunkt M2:** `pruefer`, Gestaltung im laufenden Programm, Handy, Test am Chip, Bericht.
+**Kontrollpunkt M2:** `pruefer`, Gestaltung im laufenden Programm, Handy, Test am Chip, Bericht. Erledigt am 2026-12-21.
+
+### Stand nach M2 (2026-12-21)
+
+`pruefer` hat T13 bis T19 geprüft und die Korrekturen gegengeprüft. Alle belegten Funde sind behoben und haben Tests.
+Auf dem Chip (ohne Servos und Display) geprüft: Editor laden, abspielen, live ansehen, Stopp, Verbindungsabbruch, löschen.
+
+Entscheidungen:
+
+- Bewegungen liegen im Browser. Zu jeder merkt er sich die Fassung, die er zuletzt auf dem Roboter gesehen hat
+  (`robotVersion`). Nur bei einer fremden Fassung fragt er vor dem Überschreiben.
+- Stopp verwirft wartende und laufende Starts. „Rückgängig“ nach dem Löschen verfällt dagegen nie von selbst.
+- Regler zeigen bei allen Beinen nach rechts dasselbe: Hüfte nach vorn, Knie nach oben.
+- Die Vorschau rechnet fest mit 20 ms Servo-Pause, weil `/api/settings` fehlt.
+- Der Abspieler führt je Durchlauf von `loop()` höchstens einen Befehl aus. Sonst hielten schnelle Gesichtswechsel
+  mit Display den Webserver und damit Stopp auf.
+- Die Reserve von 512 KB für eigene Bewegungen muss erst nach dem Ersetzen einer Editor-Datei wieder frei sein.
+
+Offen:
+
+- Mit Display ist der schnelle Gesichtswechsel nur im PC-Test nachgestellt, auf dem Chip nur ohne Display.
+- Die Anmeldung über das Formular ist nur am simulierten Roboter geprüft, am Chip mit einem Token aus dem Skript.
+- Nicht geprüft: echtes Handy, echter Screenreader, Firefox, Safari.
+- Das Gesicht einer Pose steht nur als englischer Name da, bis T23 es auswählbar macht.
+- Die Maße des 3D-Roboters sind vereinfacht.
 
 ## M3 Gesichter
 

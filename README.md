@@ -2,8 +2,12 @@
 
 Software für einen vierbeinigen Laufroboter mit Lolin S2 Mini, aufbauend auf
 [Sesame Robot](https://github.com/dorianborian/sesame-robot). Ziel: eigene Bewegungen und Gesichter im
-Browser gestalten und per WLAN laden. Stand: Anmeldung, Stopp, Heimnetz, Updates per WLAN
-sowie Speichern und Abspielen eigener Bewegungen sind gebaut, die Oberfläche des Bewegungs-Editors folgt.
+Browser gestalten und per WLAN laden. Stand: Der Editor für Bewegungen ist fertig, der für Gesichter folgt.
+
+- Posen mit Reglern stellen, ordnen und als Vorschau am 3D-Roboter ansehen
+- dem echten Roboter live zusehen: Der 3D-Roboter folgt seinen Soll-Winkeln
+- 19 Vorlagen von Sesame ansehen, kopieren und ändern
+- Bewegungen im Browser aufbewahren, als Datei sichern, auf den Roboter laden, abspielen und stoppen
 
 ## Loslegen
 
