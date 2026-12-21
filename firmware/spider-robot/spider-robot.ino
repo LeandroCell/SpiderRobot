@@ -12,6 +12,7 @@
 #include "face-bitmaps.h"
 #include "servo-control.h"
 #include "movement-sequences.h"
+#include "playback.h"
 #include "captive-portal.h"
 
 #if !__has_include("secrets.h")

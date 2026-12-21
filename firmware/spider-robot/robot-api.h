@@ -370,21 +370,6 @@ void handlePlayback() {
   sendOk();
 }
 
-// Nur aus loop() aufrufen: Dann ist eine vorher laufende Sesame-Bewegung sicher beendet.
-void updatePlayback() {
-  MotionCommand command;
-  while (player.next(millis(), command)) {
-    if (!command.face) {
-      writeServo(command.servo, command.angle);
-    } else if (strcmp(command.face, "idle") == 0) {
-      enterIdle();  // mit Blinzeln, wie nach einer Sesame-Bewegung
-    } else {
-      exitIdle();
-      setFaceWithMode(command.face, FACE_ANIM_LOOP);
-    }
-  }
-}
-
 // ---------- Heimnetz ----------
 
 void handleWifiConnect() {

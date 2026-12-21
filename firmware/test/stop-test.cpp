@@ -5,15 +5,18 @@
 #include "check.h"
 #include "../spider-robot/servo-control.h"
 #include "../spider-robot/movement-sequences.h"
+#include "../spider-robot/playback.h"
 
 int frameDelay = 100, walkCycles = 10, motorCurrentDelay = 20;
 String currentCommand;
 void setFace(const String&) {}
 void setFaceMode(FaceAnimMode) {}
-void setFaceWithMode(const String&, FaceAnimMode) {}
 void enterIdle() {}
+void exitIdle() {}
 
 static unsigned long now, stopAt, switchAt;
+static unsigned long faceMs = 0;  // so lange überträgt das Display ein Bild
+void setFaceWithMode(const String&, FaceAnimMode) { now += faceMs; }
 static std::vector<unsigned long> writes;
 static uint32_t fingerprint;  // über Servo, Winkel und Zeitpunkt aller Befehle
 static size_t writesAtStop;
@@ -104,6 +107,21 @@ int main() {
   allowMotion();
   CHECK(!player.isPlaying());
   CHECK(!motionStopped);
+
+  // Das Display braucht länger als eine Pose dauert. Trotzdem muss der Webserver drankommen, sonst wirkt Stopp nicht.
+  static Motion faces = {};
+  faces.poseCount = 2;
+  strcpy(faces.poses[0].face, "happy");
+  strcpy(faces.poses[1].face, "sad");
+  faces.poses[0].durationMs = faces.poses[1].durationMs = 20;
+  now = 0; stopAt = 1000; switchAt = -1; faceMs = 24;
+  startOwnMotion(faces, now);
+  while (player.isPlaying() && now < 5000) {
+    serviceRobot();
+    updatePlayback();
+  }
+  CHECK(!player.isPlaying());
+  CHECK(now < 1100);
 
   std::puts("ok stop-test");
 }
