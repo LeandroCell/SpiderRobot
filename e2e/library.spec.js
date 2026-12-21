@@ -143,3 +143,72 @@ test('chooses a motion on the phone and is back at the robot', async ({ page, is
   await expect(name(page)).toHaveValue('Krabbe');
   await expect(name(page)).toBeInViewport();
 });
+
+test('offers undo again when the browser is full by then', async ({ page }) => {
+  await openNewMotion(page);
+  await page.evaluate(() => {
+    window.originalSetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = () => { throw new DOMException('voll', 'QuotaExceededError'); };
+  });
+  await button(page, 'Neue Bewegung löschen').click();
+  await button(page, 'Rückgängig').click();
+  await expect(page.getByRole('alert')).toContainText('kein Platz');
+  const download = page.waitForEvent('download');
+  await page.locator('#notice').getByRole('button', { name: 'Als Datei sichern' }).click();
+  expect((await download).suggestedFilename()).toBe('Neue Bewegung.json');
+  await page.evaluate(() => { Storage.prototype.setItem = window.originalSetItem; });
+  await button(page, 'Rückgängig').click();
+  await expect(ownNames(page)).toHaveText(['Neue Bewegung']);
+});
+
+test('keeps redo when another tab saves the same content', async ({ page, context }) => {
+  await openNewMotion(page);
+  await page.getByLabel('Dauer').fill('600');
+  await button(page, 'Rückgängig').click();
+  const second = await context.newPage();
+  await second.goto('/');
+  await second.evaluate(() => {
+    const key = Object.keys(localStorage).find((name) => name.startsWith('motion:'));
+    const entry = JSON.parse(localStorage.getItem(key));
+    localStorage.setItem(key, JSON.stringify({ ...entry, robotVersion: entry.motion }));
+  });
+  await page.waitForTimeout(200);
+  await expect(button(page, 'Wiederholen')).toBeEnabled();
+});
+
+test('offers to keep the open motion when another tab deletes it', async ({ page, context }) => {
+  await openNewMotion(page);
+  const second = await context.newPage();
+  await second.goto('/');
+  await button(second, 'Neue Bewegung löschen').click();
+  await expect(page.getByRole('alert')).toContainText('in einem anderen Tab gelöscht');
+  await button(page, 'Behalten').click();
+  await expect(ownNames(page)).toHaveText(['Neue Bewegung']);
+});
+
+test('opens an own motion without waiting for the templates', async ({ page }) => {
+  await openNewMotion(page);
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  await page.route('**/templates.json', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.reload();
+  await expect(name(page)).toHaveValue('Neue Bewegung');
+  await page.getByLabel('Dauer').fill('700');
+  release();
+  await expect(template(page, 'Tanzen')).toBeVisible();
+  await expect(page.getByLabel('Dauer')).toHaveValue('700');
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key === 'motion:null'))).toEqual([]);
+});
+
+test('starts with a new motion when there are only damaged ones and no templates', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('motion:alt', '{'));
+  await page.route('**/templates.json', (route) => route.abort());
+  await page.goto('/');
+  await expect(name(page)).toHaveValue('Neue Bewegung');
+  await expect(name(page)).toBeEnabled();
+  await button(page, 'Neue Bewegung löschen').click();
+  await expect(ownNames(page)).toHaveText(['alt (beschädigt)', 'Neue Bewegung']);
+});

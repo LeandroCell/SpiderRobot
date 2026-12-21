@@ -1,3 +1,4 @@
+import { openBrowserStorage } from './browser-storage.js';
 import { createDraftView } from './draft-view.js';
 import { createLibraryPanel } from './library-panel.js';
 import { createLibrary, uniqueName } from './library.js';
@@ -6,18 +7,44 @@ import { createMotion } from './motion-edit.js';
 import { MotionFormatError, parseMotion } from './motion.js';
 import { createNotice } from './notice.js';
 import { createRobotClient, InvalidAnswerError } from './robot-client.js';
-import { createRobotLibrary } from './robot-library.js';
+import { createRobotLibrary, isSameMotion } from './robot-library.js';
 import { createRobotMotions } from './robot-motions.js';
 import { createRobotPanel } from './robot-panel.js';
 import { createStage } from './stage.js';
 
 const IDLE_POLL_MS = 500;
 const MOVING_POLL_MS = 200; // seltener verpasst man bei schnellen Bewegungen ganze Posen
+const TEMPLATES_TIMEOUT_MS = 10_000;
 const LAST_OPEN_KEY = 'openMotion';
 
 const element = (id) => document.getElementById(id);
 const main = document.querySelector('main');
 const notify = createNotice();
+const { storage, isLasting } = openBrowserStorage(() => window.localStorage);
+const robot = createRobotClient({ fetch: window.fetch.bind(window), storage });
+
+// ---------- Stopp: ganz vorn, damit er auch wirkt, wenn weiter unten etwas scheitert ----------
+
+let beforeStop = () => {};
+
+async function stopRobot() {
+  try {
+    await robot.stop();
+    notify('Angehalten', { isBrief: true });
+  } catch {
+    notify('Stopp kam nicht an. Drücke noch einmal oder trenne den Strom.');
+  }
+}
+
+element('stop').addEventListener('click', () => {
+  try {
+    beforeStop();
+  } finally {
+    stopRobot();
+  }
+});
+
+main.inert = true; // bis eine Bewegung geöffnet ist
 const stage = createStage();
 
 // ---------- Ansicht: Entwurf oder Roboter live ----------
@@ -48,7 +75,7 @@ const draftView = createDraftView({
 
 // ---------- Bibliothek ----------
 
-const library = createLibrary(window.localStorage);
+const library = createLibrary(storage);
 const libraryPanel = createLibraryPanel({
   onOpenOwn: openOwn,
   onRemoveOwn: removeOwn,
@@ -60,6 +87,9 @@ const libraryPanel = createLibraryPanel({
 let templates = [];
 let open = { id: null, templateId: null };
 let isSaved = true;
+
+/** Der neueste Stand, auch wenn der Browser ihn nicht speichern konnte. */
+const currentMotion = (id) => (id === open.id ? draftView.motion : library.get(id));
 
 function showLibrary() {
   libraryPanel.showOwn(library.list(), open.id);
@@ -75,7 +105,7 @@ function show(motion, next) {
   showLibrary();
   window.scrollTo(0, 0); // auf dem Handy steht die Bibliothek unter dem Editor
   try {
-    window.localStorage.setItem(LAST_OPEN_KEY, open.id ?? '');
+    storage.setItem(LAST_OPEN_KEY, open.id ?? '');
   } catch { /* Dann erscheint beim nächsten Mal eben eine andere Bewegung. */ }
 }
 
@@ -93,8 +123,8 @@ function openTemplate(id) {
   leave(() => show(templates.find((template) => template.id === id).motion, { templateId: id }));
 }
 
-/** Legt eine Bewegung neu in der Bibliothek an und öffnet sie. */
-function addMotion(motion) {
+/** Legt eine Bewegung neu in der Bibliothek an und öffnet sie. onAdded(id) folgt nur, wenn das klappt. */
+function addMotion(motion, onAdded) {
   leave(() => {
     let id;
     try {
@@ -103,6 +133,7 @@ function addMotion(motion) {
       return notify('Dieser Browser kann keine weitere Bewegung speichern. Lösche eine, die du nicht mehr brauchst.');
     }
     show(motion, { id });
+    onAdded?.(id);
   });
 }
 
@@ -122,24 +153,32 @@ function saveOpenMotion(motion) {
 function openAny() {
   const [first] = library.list().filter(({ name }) => name !== null);
   if (first) show(library.get(first.id), { id: first.id });
-  else show(templates.find(({ id }) => id === 'wave').motion, { templateId: 'wave' });
+  else if (templates.length > 0) show(templates.find(({ id }) => id === 'wave').motion, { templateId: 'wave' });
+  else addMotion(createMotion('Neue Bewegung'));
 }
 
 function removeOwn(id) {
-  const name = library.get(id)?.name ?? id;
+  const motion = currentMotion(id);
+  const name = motion?.name ?? id;
   const restore = library.remove(id);
-  const undo = () => {
-    restore();
+  const undoAction = { label: 'Rückgängig', action: undo };
+  function undo() {
+    try {
+      restore();
+    } catch {
+      const saveAction = { label: 'Als Datei sichern', action: () => { downloadMotion(motion); offerUndo(); } };
+      return notify(`Für „${name}“ ist in diesem Browser kein Platz mehr.`, { actions: motion ? [undoAction, saveAction] : [undoAction] });
+    }
     if (library.get(id)) leave(() => show(library.get(id), { id }));
     else showLibrary();
-  };
-  notify(`„${name}“ gelöscht`, { actions: [{ label: 'Rückgängig', action: undo }] });
+  }
+  const offerUndo = () => notify(`„${name}“ gelöscht`, { actions: [undoAction] });
   if (id === open.id) openAny();
   else showLibrary();
+  offerUndo();
 }
 
-function downloadMotion() {
-  const { motion } = draftView;
+function downloadMotion(motion) {
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([JSON.stringify(motion)], { type: 'application/json' }));
   link.download = `${motion.name.replace(/[\\/:*?"<>|]/g, '-')}.json`;
@@ -156,13 +195,13 @@ async function loadFile(file) {
 }
 
 element('new-motion').addEventListener('click', () => addMotion(createMotion(uniqueName('Neue Bewegung', takenNames()))));
-function copyMotion() {
-  const { motion } = draftView;
-  addMotion({ ...motion, name: uniqueName(motion.name, takenNames()) });
+
+function copyMotion(motion, onAdded) {
+  addMotion({ ...motion, name: uniqueName(motion.name, takenNames()) }, onAdded);
 }
 
-element('copy-motion').addEventListener('click', copyMotion);
-element('download-motion').addEventListener('click', downloadMotion);
+element('copy-motion').addEventListener('click', () => copyMotion(draftView.motion));
+element('download-motion').addEventListener('click', () => downloadMotion(draftView.motion));
 element('load-file').addEventListener('click', () => element('file').click());
 element('file').addEventListener('change', async ({ target }) => {
   const [file] = target.files;
@@ -171,7 +210,7 @@ element('file').addEventListener('change', async ({ target }) => {
 });
 
 window.addEventListener('beforeunload', (event) => {
-  if (!isSaved) event.preventDefault();
+  if (!isSaved || (!isLasting && takenNames().length > 0)) event.preventDefault();
 });
 
 // Ein anderer Tab hat etwas geändert. Ohne das würde der nächste Klick hier die neuere Fassung überschreiben.
@@ -179,13 +218,17 @@ window.addEventListener('storage', (event) => {
   const id = library.changedId(event);
   if (!id) return;
   const motion = library.get(id);
-  if (id === open.id && motion) draftView.replace(motion);
+  if (id === open.id && motion && !isSameMotion(motion, draftView.motion)) draftView.replace(motion);
+  if (id === open.id && !motion) {
+    notify(`„${draftView.motion.name}“ wurde in einem anderen Tab gelöscht.`, {
+      actions: [{ label: 'Behalten', action: () => { if (id === open.id) saveOpenMotion(draftView.motion); } }],
+    });
+  }
   showLibrary();
 });
 
 // ---------- Roboter ----------
 
-const robot = createRobotClient({ fetch: window.fetch.bind(window), storage: window.localStorage });
 const livePanel = createLivePanel();
 const robotPanel = createRobotPanel({
   robot,
@@ -195,19 +238,27 @@ const robotPanel = createRobotPanel({
 });
 const robotMotions = createRobotMotions({
   robot,
-  robotLibrary: createRobotLibrary({ robot, library }),
+  robotLibrary: createRobotLibrary({ robot, library, getMotion: currentMotion }),
   notify,
   robotPanel,
+  stopRobot,
   showList: libraryPanel.showRobot,
   onPlaying: () => setMode('live'),
   onDownloaded: (id) => leave(() => show(library.get(id), { id })),
-  onConflict: (id, replace, uploadCopy) => notify(`Auf dem Roboter liegt eine andere Fassung von „${library.get(id).name}“.`, {
-    actions: [
-      { label: 'Ersetzen', action: replace },
-      { label: 'Als Kopie laden', action: () => { copyMotion(); uploadCopy(open.id); } },
-    ],
-  }),
+  onConflict(id, replace, uploadCopy) {
+    const motion = currentMotion(id);
+    notify(`Auf dem Roboter liegt eine andere Fassung von „${motion.name}“.`, {
+      actions: [
+        { label: 'Ersetzen', action: replace },
+        { label: 'Als Kopie laden', action: () => copyMotion(currentMotion(id) ?? motion, uploadCopy) },
+      ],
+    });
+  },
 });
+beforeStop = () => {
+  draftView.stopPreview();
+  robotMotions.cancelStart();
+};
 const connection = element('connection');
 let lastMovement = ''; // Name der zuletzt gemeldeten Bewegung
 
@@ -252,29 +303,25 @@ async function poll() {
   setTimeout(poll, interval);
 }
 
-element('stop').addEventListener('click', async () => {
-  draftView.stopPreview();
-  robotMotions.cancelStart();
-  try {
-    await robot.stop();
-    notify('Angehalten', { isBrief: true });
-  } catch {
-    notify('Stopp kam nicht an. Drücke noch einmal oder trenne den Strom.');
-  }
-});
-
 // ---------- Start ----------
 
 livePanel.clear();
 poll();
 robotPanel.showLoginState();
+if (!isLasting) notify('Dieser Browser speichert nichts. Sichere eigene Bewegungen als Datei, bevor du die Seite schließt.');
+
+// Eigene Bewegungen brauchen nicht auf die Vorlagen zu warten.
+const lastId = storage.getItem(LAST_OPEN_KEY);
+if (lastId && library.get(lastId)) show(library.get(lastId), { id: lastId });
+else if (takenNames().some((name) => name !== null)) openAny();
+const isOpen = open.id !== null;
+main.inert = !isOpen;
 
 try {
-  templates = await (await fetch('templates.json')).json();
+  templates = await (await fetch('templates.json', { signal: AbortSignal.timeout(TEMPLATES_TIMEOUT_MS) })).json();
 } catch {
   notify('Die Vorlagen ließen sich nicht laden. Eigene Bewegungen funktionieren trotzdem.');
 }
-const lastId = window.localStorage.getItem(LAST_OPEN_KEY);
-if (lastId && library.get(lastId)) show(library.get(lastId), { id: lastId });
-else if (templates.length > 0 || takenNames().length > 0) openAny();
-else addMotion(createMotion('Neue Bewegung'));
+if (isOpen) showLibrary();
+else openAny();
+main.inert = false;

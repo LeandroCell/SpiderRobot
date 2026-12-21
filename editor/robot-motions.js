@@ -2,10 +2,10 @@
  * Laden, Abspielen und Löschen auf dem Roboter samt der Liste „Auf dem Roboter“.
  * Fehlt die Anmeldung, wartet die Aktion darauf und läuft danach von selbst weiter.
  */
-export function createRobotMotions({ robot, robotLibrary, notify, robotPanel, showList, onPlaying, onDownloaded, onConflict }) {
+export function createRobotMotions({ robot, robotLibrary, notify, robotPanel, stopRobot, showList, onPlaying, onDownloaded, onConflict }) {
   let entries = [];
-  let waiting = null; // Aktion, die auf die Anmeldung wartet
-  let isBusy = false;
+  let waiting = null; // { action, options }, wartet auf die Anmeldung
+  let running = null; // Promise der laufenden Aktion
   let startCount = 0; // Stopp erhöht die Zahl, damit ein gerade laufender Start nicht mehr gilt
 
   async function refresh() {
@@ -24,33 +24,52 @@ export function createRobotMotions({ robot, robotLibrary, notify, robotPanel, sh
     }
   }
 
-  function waitForLogin(action) {
+  function waitForLogin(action, options) {
     robotPanel.setOpen(true);
-    waiting = action;
+    waiting = { action, options };
     notify('Dafür musst du angemeldet sein. Danach geht es von selbst weiter.');
   }
 
-  /** Führt eine Aktion aus, eine nach der anderen. Ein zweiter Klick währenddessen zählt nicht. */
-  async function run(action) {
-    if (!robot.isLoggedIn) return waitForLogin(action);
-    if (isBusy) return;
-    isBusy = true;
+  /**
+   * Führt eine Aktion aus, eine nach der anderen. Ein zweiter Klick währenddessen zählt nicht, und Stopp verwirft
+   * sie. Mit offerAgain(grund) geht sie dagegen nie verloren: Sie wartet, und klappt sie nicht, bietet offerAgain sie neu an.
+   */
+  async function run(action, options = {}) {
+    const { offerAgain } = options;
+    if (!robot.isLoggedIn) return waitForLogin(action, options);
+    if (running && !offerAgain) return;
+    while (running) await running;
+    running = perform(action, options);
+    await running;
+  }
+
+  async function perform(action, options) {
+    const count = startCount;
     try {
       await action();
     } catch (error) {
       robotPanel.showError(error);
-      if (error.code === 'UNAUTHORIZED') waitForLogin(action);
+      const isWanted = options.offerAgain || count === startCount;
+      if (error.code === 'UNAUTHORIZED' && isWanted) waitForLogin(action, options);
+      else options.offerAgain?.(error.code ? `${error.message}.` : 'Keine Verbindung zum Roboter.');
     } finally {
-      isBusy = false;
+      running = null;
     }
   }
 
   /** Startet nur, wenn seit dem Klick niemand Stopp gedrückt hat. */
   async function start(count, play) {
     if (count !== startCount) return;
-    await play();
-    if (count !== startCount) await robot.stop(); // Stopp kann den Start überholt haben
-    else onPlaying();
+    let failure;
+    try {
+      await play();
+    } catch (error) {
+      failure = error;
+    }
+    // Stopp kann den Start überholt haben. Ohne Antwort weiß niemand, ob der Start noch ankam.
+    if (count !== startCount) return stopRobot();
+    if (failure) throw failure;
+    onPlaying();
   }
 
   const upload = (id, options, afterwards) => run(async () => {
@@ -67,18 +86,21 @@ export function createRobotMotions({ robot, robotLibrary, notify, robotPanel, sh
     loginChanged() {
       refresh();
       if (!robot.isLoggedIn || !waiting) return;
-      const action = waiting;
+      const { action, options } = waiting;
+      waiting = null;
       robotPanel.setOpen(false);
-      run(action);
+      run(action, options);
     },
     cancelWaiting() {
       if (!waiting) return;
+      const { offerAgain } = waiting.options;
       waiting = null;
       notify('');
+      offerAgain?.('Nicht angemeldet.');
     },
     cancelStart() {
       startCount++;
-      waiting = null;
+      if (!waiting?.options.offerAgain) waiting = null;
     },
     getName: (id) => entries.find((entry) => entry.id === id)?.name,
     load: (id) => upload(id, {}, () => notify('Auf den Roboter geladen', { isBrief: true })),
@@ -92,8 +114,9 @@ export function createRobotMotions({ robot, robotLibrary, notify, robotPanel, sh
         const undo = () => run(async () => {
           await restore();
           await refresh();
-        });
-        notify(`„${name ?? id}“ vom Roboter gelöscht`, { actions: restore ? [{ label: 'Rückgängig', action: undo }] : [] });
+        }, { offerAgain: (reason) => offerUndo(`${reason} „${name}“ ist noch gelöscht.`) });
+        const offerUndo = (text) => notify(text, { actions: restore ? [{ label: 'Rückgängig', action: undo }] : [] });
+        offerUndo(`„${name ?? id}“ vom Roboter gelöscht`);
         await refresh();
       });
       if (name !== null) return remove();

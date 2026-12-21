@@ -20,8 +20,16 @@ export class RobotError extends Error {
 
 /** Einzige Stelle im Editor, die mit dem Roboter spricht. storage behält die Anmeldung, etwa localStorage. */
 export function createRobotClient({ fetch, storage }) {
+  let unsavedToken = null; // wenn der Browser die Anmeldung nicht speichern kann
+  const getToken = () => unsavedToken ?? storage.getItem(TOKEN_KEY);
+
+  function forgetToken() {
+    unsavedToken = null;
+    storage.removeItem(TOKEN_KEY);
+  }
+
   async function request(method, path, content) {
-    const token = storage.getItem(TOKEN_KEY);
+    const token = getToken();
     const response = await fetch(path, {
       method,
       headers: token ? { authorization: `Bearer ${token}` } : {},
@@ -35,22 +43,28 @@ export function createRobotClient({ fetch, storage }) {
     if (response.ok && body) return body;
     if (response.ok) throw new RobotError('UNREADABLE', 'Die Antwort des Roboters ist nicht lesbar');
     const { code = 'UNKNOWN', message = `Roboter antwortet mit ${response.status}` } = body?.error ?? {};
-    if (code === 'UNAUTHORIZED') storage.removeItem(TOKEN_KEY);
+    if (code === 'UNAUTHORIZED') forgetToken();
     throw new RobotError(code, message);
   }
 
   return {
     get isLoggedIn() {
-      return storage.getItem(TOKEN_KEY) !== null;
+      return getToken() !== null;
     },
     async login(password) {
-      storage.setItem(TOKEN_KEY, (await request('POST', '/api/session', { password })).token);
+      const { token } = await request('POST', '/api/session', { password });
+      forgetToken();
+      try {
+        storage.setItem(TOKEN_KEY, token);
+      } catch {
+        unsavedToken = token;
+      }
     },
     async logout() {
       try {
         await request('DELETE', '/api/session');
       } finally {
-        storage.removeItem(TOKEN_KEY);
+        forgetToken();
       }
     },
     /** Soll-Winkel stehen in der Reihenfolge von SERVO_NAMES, null heißt: seit dem Start nicht bewegt. */

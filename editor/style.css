@@ -220,14 +220,14 @@ input[type="checkbox"] {
 .segments {
   display: flex;
   flex-wrap: wrap;
-  padding: 3px;
+  padding: 1px;
   background: var(--card);
   border: 1px solid var(--field-border);
-  border-radius: 10px;
+  border-radius: 8px;
 }
 
 .segments button {
-  min-height: calc(var(--control) - 8px);
+  min-height: calc(var(--control) - 4px);
   padding-inline: 12px;
   border-radius: 6px;
   background: transparent;
@@ -347,7 +347,7 @@ body {
 
 /* Nicht ausblenden: Sonst lesen Screenreader die nächste Meldung nicht vor. */
 #notice:has(#message:empty) {
-  border-color: transparent;
+  border: 0;
   background: none;
   box-shadow: none;
   pointer-events: none;
@@ -709,6 +709,46 @@ td {
 .leg-image .raised {
   fill: var(--card);
   stroke-width: 6;
+}
+
+/* Der Kontrastmodus von Windows entfernt Hintergründe und Schatten. */
+@media (forced-colors: active) {
+  :is([aria-pressed="true"], [aria-selected="true"], [aria-current]) {
+    outline: 2px solid Highlight;
+  }
+
+  input[type="range"] {
+    forced-color-adjust: none;
+  }
+}
+
+@media (max-width: 63.99rem) {
+  /* Der Tastaturfokus soll nicht hinter der Stopp-Leiste landen. */
+  html {
+    scroll-padding-bottom: 104px;
+  }
+
+  /* Knöpfe unter dem Text, sonst bliebe ihm auf dem Handy nur eine schmale Spalte. */
+  #notice {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+
+  #notice-actions {
+    grid-area: 2 / 1 / auto / span 2;
+  }
+}
+
+/* Auf dem Handy passen die beiden Roboter-Knöpfe nebeneinander. */
+@media (max-width: 30rem) {
+  :is(#load-on-robot, #play-on-robot) {
+    flex: 1 1 auto;
+    padding-inline: 8px;
+  }
+
+  #stage-views button {
+    padding-inline: 8px;
+  }
 }
 
 @media (min-width: 64rem) {

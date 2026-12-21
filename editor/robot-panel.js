@@ -30,8 +30,8 @@ export function createRobotPanel({ robot, notify, onLoginChange, onClose }) {
   function showLoginState() {
     loginForm.hidden = robot.isLoggedIn;
     logoutButton.hidden = !robot.isLoggedIn;
+    onLoginChange(); // klappt den Bereich vielleicht zu, dann muss niemand nach Netzen suchen
     showWifi();
-    onLoginChange();
   }
 
   /** Zeigt einen Fehler aus robot-client.js. Ist die Anmeldung abgelaufen, erscheint wieder das Formular. */

@@ -3,7 +3,7 @@ import { parseMotion } from './motion.js';
 import { RobotError } from './robot-client.js';
 
 /** Vergleicht den Inhalt, egal in welcher Reihenfolge die Felder in der Datei stehen. */
-function isSameMotion(a, b) {
+export function isSameMotion(a, b) {
   const [first, second] = [a, b].map((motion) => motion &&
     JSON.stringify([motion.name, motion.repeat, motion.poses.map(({ angles, durationMs, face }) => [angles, durationMs, face])]));
   return first === second;
@@ -12,8 +12,9 @@ function isSameMotion(a, b) {
 /**
  * Gleicht die Bewegungen im Browser mit denen auf dem Roboter ab. Mehrere Geräte nutzen denselben Roboter.
  * Deshalb merkt sich die Bibliothek je Bewegung, welche Fassung sie zuletzt dort gesehen hat.
+ * getMotion(id) liefert den neuesten Stand, auch wenn der Browser ihn nicht speichern konnte.
  */
-export function createRobotLibrary({ robot, library }) {
+export function createRobotLibrary({ robot, library, getMotion = library.get }) {
   /** Liefert null, wenn es die Bewegung nicht gibt, und undefined, wenn die Datei beschädigt ist. */
   async function read(id) {
     let content;
@@ -34,7 +35,8 @@ export function createRobotLibrary({ robot, library }) {
   return {
     /** Lädt eine Bewegung hoch. Liefert false, wenn dort eine fremde Fassung liegt und replace fehlt. */
     async upload(id, { replace = false } = {}) {
-      const motion = library.get(id);
+      const motion = getMotion(id);
+      if (!motion) throw new RobotError('NOT_FOUND', 'Die Bewegung gibt es in diesem Browser nicht mehr');
       const onRobot = await read(id);
       if (onRobot && !replace && !isSameMotion(onRobot, motion) && !isSameMotion(onRobot, library.getRobotVersion(id))) return false;
       if (!isSameMotion(onRobot, motion)) await robot.saveMotion(id, motion);
@@ -45,7 +47,7 @@ export function createRobotLibrary({ robot, library }) {
     async download(id) {
       const onRobot = await read(id);
       if (!onRobot) throw new RobotError('UNREADABLE', onRobot === null ? 'Die Bewegung gibt es auf dem Roboter nicht mehr' : 'Die Datei auf dem Roboter ist beschädigt');
-      const local = library.get(id);
+      const local = getMotion(id);
       try {
         if (local && !isSameMotion(local, onRobot) && !isSameMotion(local, library.getRobotVersion(id))) {
           return library.add({ ...onRobot, name: uniqueName(onRobot.name, library.list().map(({ name }) => name)) });
