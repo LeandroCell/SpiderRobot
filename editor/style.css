@@ -157,6 +157,44 @@ svg {
   stroke-linejoin: round;
 }
 
+#preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#preview svg {
+  width: 16px;
+  fill: currentColor;
+}
+
+#repeat-settings,
+#repeat-settings label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+}
+
+#repeat-settings {
+  gap: 0 16px;
+}
+
+#repeat-settings label {
+  min-height: var(--control);
+}
+
+#repeat {
+  width: 4.5rem;
+}
+
+input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  accent-color: var(--accent);
+}
+
 .segments {
   display: flex;
   flex-wrap: wrap;
@@ -478,6 +516,20 @@ legend {
   border-radius: 8px;
   font-size: 0.875rem;
   cursor: pointer;
+}
+
+/* Der Balken zeigt beim Abspielen die laufende Pose. */
+#strip [data-playing]::after {
+  content: "";
+  height: 4px;
+  margin: 0 -8px -6px;
+  border-radius: 0 0 7px 7px;
+  background: var(--accent);
+}
+
+#strip [data-playing] {
+  padding-bottom: 6px;
+  background: color-mix(in srgb, var(--accent) 14%, var(--card));
 }
 
 #strip [aria-selected="true"] {

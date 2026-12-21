@@ -64,5 +64,10 @@ export function createPoseStrip({ onSelect, onRemove }) {
       });
       scrollTo(frames[selected]);
     },
+    /** Markiert die laufende Pose, ohne Nummer keine. */
+    showPlaying(index) {
+      frames.forEach(({ element }, i) => element.toggleAttribute('data-playing', i === index));
+      if (frames[index]) scrollTo(frames[index]);
+    },
   };
 }

@@ -5,6 +5,7 @@ import { MAX_POSES } from './motion.js';
 import { poseDurations, SERVO_GAP_MS } from './playback.js';
 import { createPosePanel } from './pose-panel.js';
 import { createPoseStrip } from './pose-strip.js';
+import { createPreview } from './preview.js';
 import { createRobotClient, InvalidAnswerError, RobotError } from './robot-client.js';
 import { createStage } from './stage.js';
 import { createWifiPanel } from './wifi-panel.js';
@@ -29,6 +30,7 @@ const posePanel = createPosePanel({
 const nameField = element('motion-name');
 
 function showDraft() {
+  stopPreview();
   const { motion, selected, pose } = draft;
   const count = motion.poses.length;
   strip.show(motion.poses, selected);
@@ -40,6 +42,9 @@ function showDraft() {
   element('move-pose-left').disabled = selected === 0;
   element('move-pose-right').disabled = selected === count - 1;
   element('remove-pose').disabled = count === 1;
+  element('endless').checked = motion.repeat === 0;
+  element('repeat').disabled = motion.repeat === 0;
+  if (motion.repeat > 0 && element('repeat').valueAsNumber !== motion.repeat) element('repeat').value = motion.repeat;
   showAngles();
 }
 
@@ -70,6 +75,18 @@ nameField.addEventListener('change', () => {
   nameField.value = draft.motion.name;
 });
 
+element('repeat').addEventListener('input', () => {
+  const { validity, valueAsNumber } = element('repeat');
+  if (validity.valid) draft.edit({ ...draft.motion, repeat: valueAsNumber }, { step: 'repeat' });
+});
+element('repeat').addEventListener('change', () => {
+  draft.endStep();
+  element('repeat').value = draft.motion.repeat;
+});
+element('endless').addEventListener('change', ({ target }) => {
+  draft.edit({ ...draft.motion, repeat: target.checked ? 0 : element('repeat').valueAsNumber });
+});
+
 document.addEventListener('keydown', (event) => {
   if (!(event.ctrlKey || event.metaKey) || event.altKey || mode !== 'draft') return;
   // In Textfeldern gilt das Rückgängig des Browsers.
@@ -79,6 +96,43 @@ document.addEventListener('keydown', (event) => {
   else if (key === 'y' || (key === 'z' && event.shiftKey)) draft.redo();
   else return;
   event.preventDefault();
+});
+
+// ---------- Vorschau ----------
+
+const PLAY_ICON = 'M7 4v16l13-8z';
+const PAUSE_ICON = 'M6 4h4v16H6zM14 4h4v16h-4z';
+let previewedPose = 0;
+
+const preview = createPreview({
+  onShow(index, angles) {
+    previewedPose = index;
+    strip.showPlaying(index);
+    stage.setAngles(angles);
+  },
+  onEnd: () => draft.select(previewedPose),
+});
+
+function showPreviewButton() {
+  element('preview').ariaLabel = preview.isPlaying ? 'Vorschau anhalten' : 'Vorschau abspielen';
+  element('preview-icon').setAttribute('d', preview.isPlaying ? PAUSE_ICON : PLAY_ICON);
+}
+
+/** Beendet nur das Abspielen. Welche Pose danach zu sehen ist, entscheidet der Aufrufer. */
+function stopPreview() {
+  preview.stop();
+  strip.showPlaying(undefined);
+  showPreviewButton();
+}
+
+element('preview').addEventListener('click', () => {
+  if (preview.isPlaying) {
+    draft.select(previewedPose); // so passen Bild und Regler zusammen
+  } else {
+    previewedPose = 0;
+    preview.play(draft.motion, draft.pose.angles);
+    showPreviewButton();
+  }
 });
 
 // ---------- Ansicht: Entwurf oder Roboter live ----------
@@ -92,6 +146,7 @@ function showAngles() {
 }
 
 function setMode(next) {
+  if (preview.isPlaying) draft.select(previewedPose);
   mode = next;
   document.querySelector('main').dataset.mode = mode;
   for (const button of element('stage-mode').children) button.setAttribute('aria-pressed', button.dataset.mode === mode);
@@ -170,6 +225,7 @@ robotPanel.addEventListener('keydown', (event) => {
 });
 
 element('stop').addEventListener('click', async () => {
+  if (preview.isPlaying) draft.select(previewedPose);
   try {
     await robot.stop();
     message.textContent = 'Angehalten';

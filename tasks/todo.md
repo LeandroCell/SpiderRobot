@@ -80,7 +80,7 @@ Für jede Aufgabe gilt: Tests zuerst, `npm run check` grün, Änderungen gelesen
   - Fertig: Posen anlegen, kopieren, verschieben, löschen. Winkel und Dauer ändern. Rückgängig und Wiederholen.
   - Prüfen: Playwright mit Maus und nur mit Tastatur
   - Braucht: T10, T15
-- [ ] **T17 Vorschau abspielen**
+- [x] **T17 Vorschau abspielen**
   - Fertig: Leiste und 3D-Roboter laufen gleichzeitig, reduzierte Bewegung wird beachtet.
   - Prüfen: Playwright
   - Braucht: T11, T16

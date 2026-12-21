@@ -65,11 +65,16 @@
       </section>
       <section id="strip-area" aria-label="Posen">
         <div class="actions">
-          <button id="add-pose" type="button">Pose hinzufügen</button>
+          <button id="preview" type="button" aria-label="Vorschau abspielen"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="preview-icon" d="M7 4v16l13-8z"/></svg><span>Vorschau</span></button>
+          <button id="add-pose" type="button" class="quiet">Pose hinzufügen</button>
           <button id="duplicate-pose" type="button" class="quiet">Duplizieren</button>
           <button id="move-pose-left" type="button" class="quiet icon" aria-label="Pose nach links schieben" title="Nach links schieben"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6"/></svg></button>
           <button id="move-pose-right" type="button" class="quiet icon" aria-label="Pose nach rechts schieben" title="Nach rechts schieben"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
           <button id="remove-pose" type="button" class="quiet">Löschen</button>
+          <div id="repeat-settings">
+            <label>Durchläufe <input id="repeat" type="number" min="1" max="100" step="1" required></label>
+            <label><input id="endless" type="checkbox"> bis zum Stopp</label>
+          </div>
         </div>
         <div id="strip" role="listbox" aria-label="Posen" aria-orientation="horizontal"></div>
       </section>
