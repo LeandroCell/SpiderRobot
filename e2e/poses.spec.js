@@ -1,13 +1,11 @@
-import { expect, test } from './robot-test.js';
+import { expect, openNewMotion, test } from './robot-test.js';
 
 const poses = (page) => page.getByRole('listbox', { name: 'Posen' }).getByRole('option');
 const selected = (page) => page.getByRole('option', { selected: true });
-const button = (page, name) => page.getByRole('button', { name });
+const button = (page, name) => page.getByRole('button', { name, exact: true });
 const angle = (page, name) => page.getByRole('spinbutton', { name: `${name}, Grad` });
 
-test.beforeEach(async ({ page }) => {
-  await page.goto('/');
-});
+test.beforeEach(({ page }) => openNewMotion(page));
 
 test('adds, duplicates, moves and removes poses with the mouse', async ({ page }) => {
   await expect(poses(page)).toHaveCount(1);

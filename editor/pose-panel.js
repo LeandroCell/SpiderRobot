@@ -73,10 +73,11 @@ export function createPosePanel({ onAngle, onDuration, onDone, onLeg }) {
 
   return {
     /** realMs: so lange dauert die Pose mit den Pausen zwischen den Servos. */
-    show(pose, index, count, realMs) {
+    show(pose, index, count, realMs, isReadOnly) {
       shown = pose;
       title.textContent = `Pose ${index + 1} von ${count}`;
       pose.angles.forEach((angle, servo) => inputs[servo].forEach((input) => showValue(input, angle)));
+      for (const input of [duration, ...inputs.flat()]) input.disabled = isReadOnly;
       showValue(duration, pose.durationMs);
       durationNote.textContent = realMs > pose.durationMs ? `Dauert ${realMs} ms, weil die Servos nacheinander starten.` : '';
       face.textContent = pose.face ? `Gesicht: ${pose.face}` : '';

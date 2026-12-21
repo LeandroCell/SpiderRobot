@@ -27,3 +27,10 @@ export async function login(page, password = FAKE_PASSWORD) {
 export async function showLive(page) {
   await page.getByRole('button', { name: /^Roboter live/ }).click();
 }
+
+/** Öffnet den Editor mit einer neuen, leeren Bewegung. */
+export async function openNewMotion(page) {
+  await page.goto('/');
+  await page.locator('#new-motion').click();
+  await page.getByRole('heading', { name: 'Pose 1 von 1' }).waitFor();
+}

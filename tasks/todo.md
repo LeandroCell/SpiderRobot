@@ -84,7 +84,7 @@ Für jede Aufgabe gilt: Tests zuerst, `npm run check` grün, Änderungen gelesen
   - Fertig: Leiste und 3D-Roboter laufen gleichzeitig, reduzierte Bewegung wird beachtet.
   - Prüfen: Playwright
   - Braucht: T11, T16
-- [ ] **T18 Bibliothek und Dateien**
+- [x] **T18 Bibliothek und Dateien**
   - Fertig: Bewegungen verwalten, Vorlagen kopieren, als Datei sichern und laden. Ungespeichertes geht nicht unbemerkt verloren.
   - Prüfen: Playwright
   - Braucht: T14, T16

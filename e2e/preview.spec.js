@@ -1,4 +1,4 @@
-import { expect, showLive, test } from './robot-test.js';
+import { expect, openNewMotion, showLive, test } from './robot-test.js';
 
 const button = (page, name) => page.getByRole('button', { name });
 const playing = (page) => page.locator('#strip [data-playing]');
@@ -6,7 +6,7 @@ const selected = (page) => page.getByRole('option', { selected: true });
 
 /** Drei Posen von je durationMs, in denen das linke Vorderbein 10, 20 und 30 Grad steht. */
 async function makeMotion(page, durationMs) {
-  await page.goto('/');
+  await openNewMotion(page);
   for (const [i, angle] of [10, 20, 30].entries()) {
     if (i > 0) await button(page, 'Pose hinzufügen').click();
     await page.getByLabel('Dauer').fill(String(durationMs));

@@ -1,197 +1,189 @@
-import { createDraft } from './draft.js';
+import { createDraftView } from './draft-view.js';
+import { createLibraryPanel } from './library-panel.js';
+import { createLibrary, uniqueName } from './library.js';
 import { createLivePanel, setText } from './live-panel.js';
-import { addPose, changePose, createMotion, duplicatePose, movePose, normalizeName, removePose, setAngle } from './motion-edit.js';
-import { MAX_POSES } from './motion.js';
-import { poseDurations, SERVO_GAP_MS } from './playback.js';
-import { createPosePanel } from './pose-panel.js';
-import { createPoseStrip } from './pose-strip.js';
-import { createPreview } from './preview.js';
-import { createRobotClient, InvalidAnswerError, RobotError } from './robot-client.js';
+import { createMotion } from './motion-edit.js';
+import { MotionFormatError, parseMotion } from './motion.js';
+import { createNotice } from './notice.js';
+import { createRobotClient, InvalidAnswerError } from './robot-client.js';
+import { createRobotPanel } from './robot-panel.js';
 import { createStage } from './stage.js';
-import { createWifiPanel } from './wifi-panel.js';
 
 const IDLE_POLL_MS = 500;
 const MOVING_POLL_MS = 200; // seltener verpasst man bei schnellen Bewegungen ganze Posen
+const LAST_OPEN_KEY = 'openMotion';
 
 const element = (id) => document.getElementById(id);
-const message = element('message');
+const main = document.querySelector('main');
+const notify = createNotice();
 const stage = createStage();
-
-// ---------- Entwurf ----------
-
-const draft = createDraft(createMotion('Neue Bewegung'), showDraft);
-const strip = createPoseStrip({ onSelect: draft.select, onRemove: () => draft.edit(removePose(draft.motion, draft.selected)) });
-const posePanel = createPosePanel({
-  onAngle: (servo, angle) => draft.edit(setAngle(draft.motion, draft.selected, servo, angle), { step: `angle ${servo}` }),
-  onDuration: (durationMs) => draft.edit(changePose(draft.motion, draft.selected, { durationMs }), { step: 'duration' }),
-  onDone: draft.endStep,
-  onLeg: stage.highlight,
-});
-const nameField = element('motion-name');
-
-function showDraft() {
-  stopPreview();
-  const { motion, selected, pose } = draft;
-  const count = motion.poses.length;
-  strip.show(motion.poses, selected);
-  posePanel.show(pose, selected, count, poseDurations(motion, SERVO_GAP_MS)[selected]);
-  if (nameField !== document.activeElement) nameField.value = motion.name;
-  element('undo').disabled = !draft.canUndo;
-  element('redo').disabled = !draft.canRedo;
-  element('add-pose').disabled = element('duplicate-pose').disabled = count >= MAX_POSES;
-  element('move-pose-left').disabled = selected === 0;
-  element('move-pose-right').disabled = selected === count - 1;
-  element('remove-pose').disabled = count === 1;
-  element('endless').checked = motion.repeat === 0;
-  element('repeat').disabled = motion.repeat === 0;
-  if (motion.repeat > 0 && element('repeat').valueAsNumber !== motion.repeat) element('repeat').value = motion.repeat;
-  showAngles();
-}
-
-/** Ein Knopf, der sich selbst abschaltet, verlöre den Fokus. Dann geht er an die ausgewählte Pose. */
-function onClick(id, action) {
-  const button = element(id);
-  button.addEventListener('click', () => {
-    action();
-    if (button.disabled) document.querySelector('#strip [aria-selected="true"]').focus();
-  });
-}
-
-const editPoses = (change, step) => draft.edit(change(draft.motion, draft.selected), { select: draft.selected + step });
-onClick('add-pose', () => editPoses(addPose, 1));
-onClick('duplicate-pose', () => editPoses(duplicatePose, 1));
-onClick('remove-pose', () => editPoses(removePose, 0));
-onClick('move-pose-left', () => editPoses((motion, index) => movePose(motion, index, index - 1), -1));
-onClick('move-pose-right', () => editPoses((motion, index) => movePose(motion, index, index + 1), 1));
-onClick('undo', draft.undo);
-onClick('redo', draft.redo);
-
-nameField.addEventListener('input', () => {
-  const name = normalizeName(nameField.value);
-  if (name && name !== draft.motion.name) draft.edit({ ...draft.motion, name }, { step: 'name' });
-});
-nameField.addEventListener('change', () => {
-  draft.endStep();
-  nameField.value = draft.motion.name;
-});
-
-element('repeat').addEventListener('input', () => {
-  const { validity, valueAsNumber } = element('repeat');
-  if (validity.valid) draft.edit({ ...draft.motion, repeat: valueAsNumber }, { step: 'repeat' });
-});
-element('repeat').addEventListener('change', () => {
-  draft.endStep();
-  element('repeat').value = draft.motion.repeat;
-});
-element('endless').addEventListener('change', ({ target }) => {
-  draft.edit({ ...draft.motion, repeat: target.checked ? 0 : element('repeat').valueAsNumber });
-});
-
-document.addEventListener('keydown', (event) => {
-  if (!(event.ctrlKey || event.metaKey) || event.altKey || mode !== 'draft') return;
-  // In Textfeldern gilt das Rückgängig des Browsers.
-  if (event.target.matches('input:not([type="number"], [type="range"])')) return;
-  const key = event.key.toLowerCase();
-  if (key === 'z' && !event.shiftKey) draft.undo();
-  else if (key === 'y' || (key === 'z' && event.shiftKey)) draft.redo();
-  else return;
-  event.preventDefault();
-});
-
-// ---------- Vorschau ----------
-
-const PLAY_ICON = 'M7 4v16l13-8z';
-const PAUSE_ICON = 'M6 4h4v16H6zM14 4h4v16h-4z';
-let previewedPose = 0;
-
-const preview = createPreview({
-  onShow(index, angles) {
-    previewedPose = index;
-    strip.showPlaying(index);
-    stage.setAngles(angles);
-  },
-  onEnd: () => draft.select(previewedPose),
-});
-
-function showPreviewButton() {
-  element('preview').ariaLabel = preview.isPlaying ? 'Vorschau anhalten' : 'Vorschau abspielen';
-  element('preview-icon').setAttribute('d', preview.isPlaying ? PAUSE_ICON : PLAY_ICON);
-}
-
-/** Beendet nur das Abspielen. Welche Pose danach zu sehen ist, entscheidet der Aufrufer. */
-function stopPreview() {
-  preview.stop();
-  strip.showPlaying(undefined);
-  showPreviewButton();
-}
-
-element('preview').addEventListener('click', () => {
-  if (preview.isPlaying) {
-    draft.select(previewedPose); // so passen Bild und Regler zusammen
-  } else {
-    previewedPose = 0;
-    preview.play(draft.motion, draft.pose.angles);
-    showPreviewButton();
-  }
-});
 
 // ---------- Ansicht: Entwurf oder Roboter live ----------
 
 let mode = 'draft';
-let robotAngles = null; // zuletzt gemeldet, unbekannte als 90
+const shownAngles = { draft: null, live: null };
 
-function showAngles() {
-  if (mode === 'draft') stage.setAngles(draft.pose.angles);
-  else if (robotAngles) stage.setAngles(robotAngles);
+function showAngles(source, angles) {
+  shownAngles[source] = angles;
+  if (mode === source) stage.setAngles(angles);
 }
 
 function setMode(next) {
-  if (preview.isPlaying) draft.select(previewedPose);
+  draftView.stopPreview();
   mode = next;
-  document.querySelector('main').dataset.mode = mode;
+  main.dataset.mode = mode;
   for (const button of element('stage-mode').children) button.setAttribute('aria-pressed', button.dataset.mode === mode);
-  showAngles();
+  if (shownAngles[mode]) stage.setAngles(shownAngles[mode]);
 }
 
 for (const button of element('stage-mode').children) button.addEventListener('click', () => setMode(button.dataset.mode));
+
+const draftView = createDraftView({
+  onAngles: (angles) => showAngles('draft', angles),
+  onLeg: stage.highlight,
+  onEdit: saveOpenMotion,
+});
+
+// ---------- Bibliothek ----------
+
+const library = createLibrary(window.localStorage);
+const libraryPanel = createLibraryPanel({ onOpenOwn: openOwn, onRemoveOwn: removeOwn, onOpenTemplate: openTemplate });
+let templates = [];
+let open = { id: null, templateId: null };
+let isSaved = true;
+
+function showLibrary() {
+  libraryPanel.showOwn(library.list(), open.id);
+  libraryPanel.showTemplates(templates.map(({ id, motion }) => ({ id, name: motion.name })), open.templateId);
+}
+
+function show(motion, next) {
+  open = { id: null, templateId: null, ...next };
+  isSaved = true;
+  main.dataset.kind = open.id ? 'own' : 'template';
+  draftView.open(motion, { isReadOnly: !open.id });
+  setMode('draft');
+  showLibrary();
+  window.scrollTo(0, 0); // auf dem Handy steht die Bibliothek unter dem Editor
+  try {
+    window.localStorage.setItem(LAST_OPEN_KEY, open.id ?? '');
+  } catch { /* Dann erscheint beim nächsten Mal eben eine andere Bewegung. */ }
+}
+
+/** Öffnet eine andere Bewegung. Was sich nicht speichern ließ, geht dabei nur mit Zustimmung verloren. */
+function leave(action) {
+  if (isSaved) return action();
+  notify('Die letzten Änderungen sind nicht gespeichert und gehen dabei verloren.', { label: 'Trotzdem öffnen', action });
+}
+
+function openOwn(id) {
+  leave(() => show(library.get(id), { id }));
+}
+
+function openTemplate(id) {
+  leave(() => show(templates.find((template) => template.id === id).motion, { templateId: id }));
+}
+
+/** Legt eine Bewegung neu in der Bibliothek an und öffnet sie. */
+function addMotion(motion) {
+  leave(() => {
+    let id;
+    try {
+      id = library.add(motion);
+    } catch {
+      return notify('Dieser Browser kann keine weitere Bewegung speichern. Lösche eine, die du nicht mehr brauchst.');
+    }
+    show(motion, { id });
+  });
+}
+
+const takenNames = () => library.list().map(({ name }) => name);
+
+function saveOpenMotion(motion) {
+  try {
+    library.save(open.id, motion);
+    isSaved = true;
+  } catch {
+    if (isSaved) notify('Dieser Browser kann die Änderungen nicht speichern. Sichere die Bewegung als Datei, bevor du die Seite schließt.');
+    isSaved = false;
+  }
+  showLibrary();
+}
+
+function openAny() {
+  const [first] = library.list().filter(({ name }) => name !== null);
+  if (first) show(library.get(first.id), { id: first.id });
+  else show(templates.find(({ id }) => id === 'wave').motion, { templateId: 'wave' });
+}
+
+function removeOwn(id) {
+  const name = library.get(id)?.name ?? id;
+  const restore = library.remove(id);
+  notify(`„${name}“ gelöscht`, {
+    label: 'Rückgängig',
+    action() {
+      restore();
+      if (library.get(id)) leave(() => show(library.get(id), { id }));
+      else showLibrary();
+    },
+  });
+  if (id === open.id) openAny();
+  else showLibrary();
+}
+
+function downloadMotion() {
+  const { motion } = draftView;
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(motion)], { type: 'application/json' }));
+  link.download = `${motion.name.replace(/[\\/:*?"<>|]/g, '-')}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+}
+
+async function loadFile(file) {
+  try {
+    addMotion(parseMotion(new Uint8Array(await file.arrayBuffer())));
+  } catch (error) {
+    notify(`„${file.name}“ lässt sich nicht laden. ${error instanceof MotionFormatError ? error.message : 'Die Datei ist nicht lesbar'}.`);
+  }
+}
+
+element('new-motion').addEventListener('click', () => addMotion(createMotion(uniqueName('Neue Bewegung', takenNames()))));
+element('copy-motion').addEventListener('click', () => {
+  const { motion } = draftView;
+  addMotion({ ...motion, name: uniqueName(motion.name, takenNames()) });
+});
+element('download-motion').addEventListener('click', downloadMotion);
+element('load-file').addEventListener('click', () => element('file').click());
+element('file').addEventListener('change', async ({ target }) => {
+  const [file] = target.files;
+  if (file) await loadFile(file);
+  target.value = ''; // sonst meldet der Browser dieselbe Datei beim nächsten Mal nicht
+});
+
+window.addEventListener('beforeunload', (event) => {
+  if (!isSaved) event.preventDefault();
+});
+
+// Ein anderer Tab hat etwas geändert. Ohne das würde der nächste Klick hier die neuere Fassung überschreiben.
+window.addEventListener('storage', (event) => {
+  const id = library.changedId(event);
+  if (!id) return;
+  const motion = library.get(id);
+  if (id === open.id && motion) draftView.replace(motion);
+  showLibrary();
+});
 
 // ---------- Roboter ----------
 
 const robot = createRobotClient({ fetch: window.fetch.bind(window), storage: window.localStorage });
 const livePanel = createLivePanel();
+const robotPanel = createRobotPanel({ robot, notify, onLoginChange() {} });
 const connection = element('connection');
-const loginForm = element('login');
-const logoutButton = element('logout');
-const robotPanel = element('robot-panel');
-const robotToggle = element('robot-toggle');
-const wifiPanel = createWifiPanel({ robot, showError });
 
 function showConnection(state, text) {
   connection.dataset.state = state;
   setText(connection, text);
-}
-
-function showError(error) {
-  message.textContent = error instanceof RobotError ? error.message : 'Keine Verbindung zum Roboter. Versuche es noch einmal.';
-  if (error.code === 'UNAUTHORIZED') showLogin();
-}
-
-function toggleRobotPanel(isOpen) {
-  robotPanel.hidden = !isOpen;
-  robotToggle.setAttribute('aria-expanded', isOpen);
-  if (isOpen && !loginForm.hidden) loginForm.elements.password.focus();
-}
-
-function showLogin() {
-  wifiPanel.close();
-  loginForm.hidden = false;
-  logoutButton.hidden = true;
-}
-
-function showWorkspace() {
-  loginForm.hidden = true;
-  logoutButton.hidden = false;
-  wifiPanel.open();
 }
 
 async function poll() {
@@ -203,8 +195,7 @@ async function poll() {
     setText(element('firmware-version'), firmwareVersion);
     livePanel.show(movement || 'keine', angles);
     element('live-moving').hidden = !movement;
-    robotAngles = angles.map((angle) => angle ?? 90);
-    if (mode === 'live') showAngles();
+    showAngles('live', angles.map((angle) => angle ?? 90));
     showConnection('connected', 'Verbunden');
   } catch (error) {
     setText(element('firmware-version'), '–');
@@ -217,50 +208,28 @@ async function poll() {
   setTimeout(poll, interval);
 }
 
-robotToggle.addEventListener('click', () => toggleRobotPanel(robotPanel.hidden));
-robotPanel.addEventListener('keydown', (event) => {
-  if (event.key !== 'Escape') return;
-  toggleRobotPanel(false);
-  robotToggle.focus();
-});
-
 element('stop').addEventListener('click', async () => {
-  if (preview.isPlaying) draft.select(previewedPose);
+  draftView.stopPreview();
   try {
     await robot.stop();
-    message.textContent = 'Angehalten';
+    notify('Angehalten', { isBrief: true });
   } catch {
-    message.textContent = 'Stopp kam nicht an. Drücke noch einmal oder trenne den Strom.';
+    notify('Stopp kam nicht an. Drücke noch einmal oder trenne den Strom.');
   }
 });
 
-loginForm.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const { password } = loginForm.elements;
-  try {
-    await robot.login(password.value);
-    message.textContent = '';
-    showWorkspace();
-    robotPanel.focus(); // das Formular mit dem Fokus ist jetzt weg
-  } catch (error) {
-    showError(error);
-    password.focus();
-  }
-  password.value = '';
-});
+// ---------- Start ----------
 
-logoutButton.addEventListener('click', async () => {
-  try {
-    await robot.logout();
-    message.textContent = 'Abgemeldet';
-  } catch (error) {
-    message.textContent = error instanceof RobotError ? error.message : 'Auf diesem Gerät abgemeldet, der Roboter war nicht erreichbar.';
-  }
-  showLogin();
-});
-
-showDraft();
 livePanel.clear();
 poll();
-if (robot.isLoggedIn) showWorkspace();
-else showLogin();
+robotPanel.showLoginState();
+
+try {
+  templates = await (await fetch('templates.json')).json();
+} catch {
+  notify('Die Vorlagen ließen sich nicht laden. Eigene Bewegungen funktionieren trotzdem.');
+}
+const lastId = window.localStorage.getItem(LAST_OPEN_KEY);
+if (lastId && library.get(lastId)) show(library.get(lastId), { id: lastId });
+else if (templates.length > 0 || takenNames().length > 0) openAny();
+else addMotion(createMotion('Neue Bewegung'));

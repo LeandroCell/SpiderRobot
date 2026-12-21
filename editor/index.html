@@ -16,7 +16,11 @@
       <button id="robot-toggle" type="button" class="quiet" aria-expanded="false" aria-controls="robot-panel">Roboter</button>
       <button id="stop" type="button">Stopp</button>
     </header>
-    <p id="message" role="alert"></p>
+    <div id="notice">
+      <p id="message" role="alert"></p>
+      <button id="notice-action" type="button" class="quiet" hidden></button>
+      <button id="notice-close" type="button" class="plain icon" aria-label="Meldung schließen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
     <section id="robot-panel" aria-label="Roboter" tabindex="-1" hidden>
       <form id="login" hidden>
         <h2>Anmelden</h2>
@@ -41,10 +45,26 @@
       <button id="logout" type="button" class="quiet" hidden>Abmelden</button>
     </section>
     <main data-mode="draft">
+      <section id="library" aria-labelledby="library-title">
+        <h2 id="library-title" tabindex="-1">Eigene Bewegungen</h2>
+        <p id="own-empty" class="secondary">Noch keine. Kopiere eine Vorlage oder fang mit einer leeren an.</p>
+        <ul id="own-motions" aria-labelledby="library-title"></ul>
+        <div class="actions">
+          <button id="new-motion" type="button" class="quiet">Neue Bewegung</button>
+          <button id="load-file" type="button" class="quiet">Datei laden</button>
+          <input id="file" type="file" accept=".json,application/json" aria-label="Bewegung aus einer Datei laden" hidden>
+        </div>
+        <h2 id="templates-title">Vorlagen von Sesame</h2>
+        <ul id="templates" aria-labelledby="templates-title"></ul>
+      </section>
       <section id="motion-bar" aria-label="Bewegung">
         <input id="motion-name" type="text" maxlength="40" autocomplete="off" aria-label="Name der Bewegung">
         <button id="undo" type="button" class="quiet icon" aria-label="Rückgängig" title="Rückgängig (Strg+Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 4 10l5 5M4 10h10a5.5 5.5 0 0 1 0 11h-3"/></svg></button>
         <button id="redo" type="button" class="quiet icon" aria-label="Wiederholen" title="Wiederholen (Strg+Y)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 5 5-5 5M20 10H10a5.5 5.5 0 0 0 0 11h3"/></svg></button>
+        <a id="to-library" href="#library-title">Bewegungen</a>
+        <p id="template-hint" class="secondary">Vorlage zum Ansehen. Zum Ändern kopieren.</p>
+        <button id="copy-motion" type="button" class="quiet">Kopieren</button>
+        <button id="download-motion" type="button" class="quiet">Als Datei sichern</button>
       </section>
       <section id="stage" aria-label="3D-Ansicht">
         <canvas id="stage-canvas" tabindex="0" role="application" aria-label="3D-Roboter, mit den Pfeiltasten drehen"></canvas>
