@@ -52,7 +52,7 @@ Für jede Aufgabe gilt: Tests zuerst, `npm run check` grün, Änderungen gelesen
 
 ## M2 Bewegungen
 
-- [ ] **T10 Format und Beispieldateien**
+- [x] **T10 Format und Beispieldateien**
   - Fertig: Editor und Firmware nehmen dieselben Dateien an und lehnen dieselben ab.
   - Prüfen: `npm test`
   - Braucht: T1

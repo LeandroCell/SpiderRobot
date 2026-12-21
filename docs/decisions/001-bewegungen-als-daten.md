@@ -23,3 +23,5 @@ Abspieler setzt sie in Servo-Befehle um. Editor und Firmware werden mit denselbe
 - Schleifen mit Bedingungen sind in V1 nicht möglich, nur Wiederholung.
 - Die Regeln gibt es zweimal, in JavaScript und C++. Die gemeinsamen Beispiele verhindern, dass sie
   auseinanderlaufen.
+- Die Firmware liest Bewegungen mit einem eigenen, strengen JSON-Leser statt mit ArduinoJson. ArduinoJson
+  duldet Schreibweisen, die der Browser ablehnt, etwa einfache Anführungszeichen oder Text nach dem Ende.

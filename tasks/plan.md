@@ -69,7 +69,11 @@ Stopp-Sperre. Das ist die einzige Stelle, durch die alle Servo-Befehle laufen.
 - `repeat`: 1 bis 100, `0` heißt bis zum Stopp. `face` ist freiwillig.
 - `durationMs` zählt vom Beginn einer Pose bis zum Beginn der nächsten. Reicht die Zeit wegen der
   20-ms-Pausen zwischen den Servos nicht aus, dauert die Pose entsprechend länger.
-- Unbekannte Felder, falsche Typen und Werte außerhalb der Grenzen führen zur Ablehnung.
+- `name`: 1 bis 40 Unicode-Zeichen, keine Steuerzeichen, kein Leerzeichen am Anfang oder Ende.
+- `face`: 1 bis 32 Zeichen aus `a-z`, `0-9`, `-` und `_` (Sesame nutzt Namen wie `idle_blink`). Ob es das Gesicht
+  gibt, prüft das Format nicht.
+- Strenges JSON in UTF-8 ohne BOM. Zahlen nur als Ziffern, also weder `90.0` noch `1e2`.
+- Unbekannte oder doppelte Felder, falsche Typen und Werte außerhalb der Grenzen führen zur Ablehnung.
 - Dateien höchstens 16 KB. Die Kennung besteht aus `a-z`, `0-9` und `-`, höchstens 32 Zeichen.
 
 ### Schnittstelle
