@@ -73,7 +73,7 @@ Für jede Aufgabe gilt: Tests zuerst, `npm run check` grün, Änderungen gelesen
   - Prüfen: Vergleich der Servo-Befehle
   - Braucht: T11
 - [ ] **T15 3D-Roboter**
-  - Fertig: zeigt acht Winkel richtig an, drehbar mit Maus, Finger und Tastatur. Ohne WebGL erscheint ein Hinweis und der Editor bleibt nutzbar.
+  - Fertig: zeigt acht Winkel richtig an, auch live die Bewegung des verbundenen Roboters, drehbar mit Maus, Finger und Tastatur. Ohne WebGL erscheint ein Hinweis und der Editor bleibt nutzbar.
   - Prüfen: Grundstellung, Stand und einzelne Gelenke im Browser
   - Braucht: T3
 - [ ] **T16 Posen bearbeiten**

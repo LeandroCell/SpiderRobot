@@ -46,6 +46,22 @@ test('shows the movement and the angle of every servo', async ({ page }) => {
   ]);
 });
 
+test('follows a quick movement closely', async ({ page }) => {
+  let requests = 0;
+  await page.route('**/api/status', (route) => route.fulfill({ json: { ...movingStatus, angles: Array(8).fill(++requests % 181) } }));
+  await page.goto('/');
+  await expect(page.locator('#current-command')).toHaveText('wave');
+  const before = requests;
+  await page.waitForTimeout(1500);
+  expect(requests - before).toBeGreaterThanOrEqual(4);
+});
+
+test('names a stored motion while it plays', async ({ page }) => {
+  await page.route('**/api/status', (route) => route.fulfill({ json: { ...movingStatus, currentCommand: '', currentMotion: 'winken-2' } }));
+  await page.goto('/');
+  await expect(page.locator('#current-command')).toHaveText('winken-2');
+});
+
 test('does not show old values as current after the connection is lost', async ({ page }) => {
   await page.route('**/api/status', (route) => route.fulfill({ json: movingStatus }));
   await page.goto('/');

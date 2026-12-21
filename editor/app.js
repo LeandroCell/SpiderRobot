@@ -1,12 +1,14 @@
 import { createRobotClient, InvalidAnswerError, RobotError, SERVO_NAMES } from './robot-client.js';
 import { createWifiPanel } from './wifi-panel.js';
 
-const POLL_INTERVAL_MS = 1000;
+const IDLE_POLL_MS = 500;
+const MOVING_POLL_MS = 200; // seltener verpasst man bei schnellen Bewegungen ganze Posen
 
-const robot = createRobotClient({ fetch: window.fetch.bind(window), storage: window.sessionStorage });
+const robot = createRobotClient({ fetch: window.fetch.bind(window), storage: window.localStorage });
 const connection = document.querySelector('#connection');
 const message = document.querySelector('#message');
 const loginForm = document.querySelector('#login');
+const logoutButton = document.querySelector('#logout');
 const wifiPanel = createWifiPanel({ robot, showError });
 
 const angleCells = SERVO_NAMES.map((name) => {
@@ -36,10 +38,12 @@ function showError(error) {
 function showLogin() {
   wifiPanel.close();
   loginForm.hidden = false;
+  logoutButton.hidden = true;
 }
 
 function showWorkspace() {
   loginForm.hidden = true;
+  logoutButton.hidden = false;
   wifiPanel.open();
 }
 
@@ -54,9 +58,12 @@ function clearValues() {
 }
 
 async function poll() {
+  let interval = IDLE_POLL_MS;
   try {
     const status = await robot.getStatus();
-    showValues({ ...status, currentCommand: status.currentCommand || 'keine' });
+    const movement = status.currentCommand || status.currentMotion;
+    if (movement) interval = MOVING_POLL_MS;
+    showValues({ ...status, currentCommand: movement || 'keine' });
     showConnection('connected', 'Verbunden');
   } catch (error) {
     clearValues();
@@ -64,7 +71,7 @@ async function poll() {
       ? 'Der Roboter antwortet unerwartet. Passt die Firmware-Version?'
       : 'Keine Verbindung zum Roboter, neuer Versuch läuft');
   }
-  setTimeout(poll, POLL_INTERVAL_MS);
+  setTimeout(poll, interval);
 }
 
 document.querySelector('#stop').addEventListener('click', async () => {
@@ -88,6 +95,16 @@ loginForm.addEventListener('submit', async (event) => {
     password.focus();
   }
   password.value = '';
+});
+
+logoutButton.addEventListener('click', async () => {
+  try {
+    await robot.logout();
+    message.textContent = 'Abgemeldet';
+  } catch (error) {
+    message.textContent = error instanceof RobotError ? error.message : 'Auf diesem Gerät abgemeldet, der Roboter war nicht erreichbar.';
+  }
+  showLogin();
 });
 
 clearValues();

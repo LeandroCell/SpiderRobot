@@ -4,6 +4,7 @@
 
 #include <ArduinoJson.h>
 #include <LittleFS.h>
+#include <SHA2Builder.h>
 #include <Update.h>
 #include <esp_app_desc.h>
 #include <esp_random.h>
@@ -103,6 +104,45 @@ void onBody(const Uri& uri, HTTPMethod method, void (*handler)()) {
 
 // ---------- Anmeldung ----------
 
+Preferences sessionStore;
+
+// Ein gemeinsamer Eintrag: So passen Anmeldungen und Passwort auch nach einem Schreibfehler zusammen.
+struct StoredSessions {
+  char passwordHash[65];
+  SavedSessions sessions;
+};
+
+String passwordHash() {
+  SHA256Builder hash;
+  hash.begin();
+  hash.add(ROBOT_PASSWORD);
+  hash.calculate();
+  return hash.toString();
+}
+
+// Anmeldungen gelten nach einem Neustart weiter, aber nicht nach einem Wechsel des Passworts.
+void restoreSessions() {
+  sessionStore.begin("sessions");
+  StoredSessions stored;
+  if (sessionStore.getBytes("logins", &stored, sizeof(stored)) != sizeof(stored)) return;
+  stored.passwordHash[64] = '\0';
+  if (passwordHash() == stored.passwordHash) auth.restore(stored.sessions, nowMs());
+  else sessionStore.clear();  // sonst gälten sie wieder, wenn das alte Passwort zurückkommt
+}
+
+bool saveSessions() {
+  StoredSessions stored = {};
+  strlcpy(stored.passwordHash, passwordHash().c_str(), sizeof(stored.passwordHash));
+  stored.sessions = auth.save(nowMs());
+  return sessionStore.putBytes("logins", &stored, sizeof(stored)) == sizeof(stored);
+}
+
+void handleLogout() {
+  const bool wasLoggedIn = auth.logout(server.header("Authorization").c_str(), nowMs());
+  if (!wasLoggedIn || saveSessions()) sendOk();
+  else sendError(500, "STORAGE_ERROR", "Abgemeldet, aber nur bis zum nächsten Neustart des Roboters");
+}
+
 void handleLogin() {
   JsonDocument request;
   if (deserializeJson(request, requestBody) || !request["password"].is<const char*>()) {
@@ -112,6 +152,7 @@ void handleLogin() {
   char token[SessionAuth::TOKEN_LENGTH + 1];
   switch (auth.login(request["password"], nowMs(), token)) {
     case LoginResult::Ok:
+      saveSessions();
       server.send(200, "application/json",
                   String("{\"token\":\"") + token + "\",\"expiresInSeconds\":" + SessionAuth::SESSION_SECONDS + "}");
       return;
@@ -523,6 +564,7 @@ void registerRoutes() {
 
   server.on("/api/status", HTTP_GET, handleGetStatus);
   onBody("/api/session", HTTP_POST, handleLogin);
+  onBody("/api/session", HTTP_DELETE, handleLogout);
   onBody("/api/stop", HTTP_POST, handleStop);
   onBody("/api/command", HTTP_POST, handleApiCommand);
 

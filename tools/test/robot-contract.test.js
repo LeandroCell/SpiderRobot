@@ -24,7 +24,10 @@ before(async () => {
   }
   authorization = `Bearer ${(await (await post('/api/session', { password })).json()).token}`;
 });
-after(() => server?.close());
+after(async () => {
+  await call('DELETE', '/api/session', { headers: { authorization } }); // sonst verdrängt jeder Testlauf eine echte Anmeldung
+  server?.close();
+});
 
 function call(method, path, { body, headers } = {}) {
   return fetch(new URL(path, robotUrl), {
@@ -72,6 +75,15 @@ test('refuses a large body without a login before reading it', async () => {
     setTimeout(() => req.destroy(new Error('keine Antwort')), 5000).unref();
   });
   assert.equal(status, 401);
+});
+
+test('ends a login on request', async () => {
+  const { token } = await (await post('/api/session', { password })).json();
+  const headers = { authorization: `Bearer ${token}` };
+  assert.equal((await call('GET', '/api/wifi', { headers })).status, 200);
+  assert.equal((await call('DELETE', '/api/session', { headers })).status, 200);
+  await assertError(await call('GET', '/api/wifi', { headers }), 401, 'UNAUTHORIZED');
+  assert.equal((await call('GET', '/api/wifi', { headers: { authorization } })).status, 200);
 });
 
 test('refuses a login without a password', async () => {

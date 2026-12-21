@@ -614,7 +614,7 @@ function incrementQueue() {
 
 // SpiderRobot: everything except stop needs a login.
 async function robotFetch(url, options) {
-  const headers = { Authorization: 'Bearer ' + sessionStorage.getItem('robotToken') };
+  const headers = { Authorization: 'Bearer ' + localStorage.getItem('robotToken') };
   const response = await fetch(url, Object.assign({ headers: headers }, options));
   if (response.status !== 401) return response;
   document.getElementById('loginPanel').style.display = 'block';
@@ -630,7 +630,7 @@ async function login(event) {
     const response = await fetch('/api/session', { method: 'POST', body: JSON.stringify({ password: field.value }) });
     const answer = await response.json();
     if (!response.ok) throw new Error(answer.error.message);
-    sessionStorage.setItem('robotToken', answer.token);
+    localStorage.setItem('robotToken', answer.token);
     result.textContent = '';
     document.getElementById('loginPanel').style.display = 'none';
   } catch (error) {

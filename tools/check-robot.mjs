@@ -6,7 +6,7 @@ import { request as httpRequest } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { motionCommands } from '../editor/playback.js';
-import { deployEditor, deployFirmware, login, readRobotPassword } from './deploy.mjs';
+import { deployEditor, deployFirmware, login, logout, readRobotPassword } from './deploy.mjs';
 import { readFirmwareBuildId } from './firmware-image.mjs';
 
 const { values } = parseArgs({ options: {
@@ -47,15 +47,21 @@ async function waitForStatus(isWanted, timeoutMs) {
   throw new Error('Zeit abgelaufen');
 }
 
-/** Startet mit derselben Firmware neu. Erst der Neustart macht die alte Anmeldung ungültig. */
+/** Wartet auf einen Neustart: Danach läuft die Uhr des Roboters wieder von vorn. */
+async function waitForRestart(uptimeBefore) {
+  await waitForStatus((status) => status.uptimeSeconds < uptimeBefore, 90_000);
+}
+
+/** Spielt dieselbe Firmware noch einmal auf. Die Anmeldung muss den Neustart überstehen. */
 async function reinstallFirmware() {
+  const loggedOut = await login(robotUrl, password);
+  await logout(robotUrl, loggedOut);
+  const { uptimeSeconds } = await getStatus();
   await deployFirmware(robotUrl, headers, firmware);
-  const deadline = Date.now() + 60_000;
-  while ((await call('GET', '/api/wifi').catch(() => null))?.status !== 401) {
-    assert(Date.now() < deadline, 'Roboter hat nicht neu gestartet');
-    await sleep(500);
-  }
-  headers = await login(robotUrl, password);
+  await waitForRestart(uptimeSeconds);
+  assert((await call('GET', '/api/wifi')).ok, 'Anmeldung ging beim Neustart verloren');
+  const response = await fetch(new URL('/api/wifi', robotUrl), { headers: loggedOut, signal: AbortSignal.timeout(10_000) });
+  assert(response.status === 401, 'Abgemeldetes Gerät ist nach dem Neustart wieder angemeldet');
 }
 
 function assert(condition, message) {
@@ -63,10 +69,11 @@ function assert(condition, message) {
 }
 
 async function checkRollback(brokenFirmware) {
+  const { uptimeSeconds: uptimeBefore } = await getStatus();
   const error = await deployFirmware(robotUrl, headers, brokenFirmware, { restartTimeoutMs: 60_000 }).catch((e) => e);
   assert(/wieder mit der alten/.test(error?.message), error?.message ?? 'kaputte Firmware läuft');
-  assert((await call('GET', '/api/wifi')).status === 401, 'Roboter hat gar nicht neu gestartet');
-  headers = await login(robotUrl, password);
+  const { uptimeSeconds } = await getStatus();
+  assert(uptimeSeconds < uptimeBefore, 'Roboter hat gar nicht neu gestartet');
 }
 
 const checks = {
@@ -233,3 +240,4 @@ for (const [name, check] of Object.entries(checks).filter(([title]) => title.inc
     process.exitCode = 1;
   }
 }
+await logout(robotUrl, headers).catch(() => {});

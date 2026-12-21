@@ -6,7 +6,7 @@ import { readFirmwareBuildId } from './firmware-image.mjs';
 export const FAKE_PASSWORD = 'simulierter-roboter';
 
 const MAX_BODY_BYTES = 16 * 1024;
-const SESSION_SECONDS = 12 * 60 * 60;
+const SESSION_SECONDS = 30 * 24 * 60 * 60;
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_MS = 30_000;
 const MAX_STORED_MOTIONS = 32;
@@ -56,6 +56,7 @@ export function createFakeRobot({ password = FAKE_PASSWORD } = {}) {
   const status = {
     firmwareVersion: '0.1.0',
     buildId: '0000000000000000',
+    get uptimeSeconds() { return Math.floor(process.uptime()); },
     freeHeapBytes: 150_000,
     angles: Array(8).fill(null),
     currentCommand: '',
@@ -187,7 +188,6 @@ export function createFakeRobot({ password = FAKE_PASSWORD } = {}) {
       throw new ApiError(422, 'INVALID_FIRMWARE', 'Firmware ist beschädigt, die alte läuft weiter');
     }
     status.buildId = readFirmwareBuildId(image);
-    sessions.clear();
     return { ok: true };
   }
 
@@ -207,6 +207,10 @@ export function createFakeRobot({ password = FAKE_PASSWORD } = {}) {
     if (route === 'GET /api/status') return status;
     if (route === 'POST /api/stop') return stop();
     if (route === 'POST /api/session') return login(req);
+    if (route === 'DELETE /api/session') {
+      sessions.delete(req.headers.authorization);
+      return { ok: true };
+    }
     if (!((sessions.get(req.headers.authorization) ?? 0) > Date.now())) throw new ApiError(401, 'UNAUTHORIZED', 'Anmeldung nötig');
 
     if (route === 'POST /api/command') return command(req);

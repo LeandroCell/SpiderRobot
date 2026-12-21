@@ -303,6 +303,7 @@ void handleGetStatus() {
   String json = "{";
   json += "\"firmwareVersion\":\"" FIRMWARE_VERSION "\",";
   json += "\"buildId\":\"" + firmwareBuildId() + "\",";
+  json += "\"uptimeSeconds\":" + String((uint32_t)(esp_timer_get_time() / 1000000)) + ",";
   json += "\"freeHeapBytes\":" + String(ESP.getFreeHeap()) + ",";
   json += "\"angles\":[";
   for (int i = 0; i < 8; i++) {
@@ -570,6 +571,7 @@ void setup() {
   WiFi.mode(WIFI_AP);
   preferences.begin("wifi");
   mountStorage();
+  restoreSessions();
   readStoredMotions();
 
   // --- ACCESS POINT CONFIGURATION ---

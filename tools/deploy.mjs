@@ -28,6 +28,9 @@ export async function login(robotUrl, password) {
   return { authorization: `Bearer ${token}` };
 }
 
+/** Gibt den Platz auf dem Roboter frei. Er merkt sich nur acht Anmeldungen, sonst verdrängten Skripte die im Browser. */
+export const logout = (robotUrl, headers) => request(robotUrl, 'DELETE', '/api/session', { headers });
+
 /** Lädt alle Editor-Dateien. Nach einem Abbruch einfach erneut aufrufen. */
 export async function deployEditor(robotUrl, headers) {
   const names = (await readdir(EDITOR_DIR)).filter((name) => /\.(html|js|css|svg|json)$/.test(name));
@@ -72,8 +75,9 @@ if (import.meta.main) {
   const { values } = parseArgs({
     options: { robot: { type: 'string', default: 'http://spider-robot.local' }, firmware: { type: 'boolean' }, 'format-storage': { type: 'boolean' } },
   });
+  let headers;
   try {
-    const headers = await login(values.robot, await readRobotPassword());
+    headers = await login(values.robot, await readRobotPassword());
     if (values['format-storage']) {
       await request(values.robot, 'POST', '/api/storage/format', { headers, timeoutMs: 60_000 });
       console.log('Dateispeicher neu eingerichtet, er ist jetzt leer');
@@ -87,5 +91,7 @@ if (import.meta.main) {
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;
+  } finally {
+    if (headers) await logout(values.robot, headers).catch(() => {});
   }
 }

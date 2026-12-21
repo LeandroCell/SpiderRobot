@@ -87,6 +87,7 @@ Stopp-Sperre. Das ist die einzige Stelle, durch die alle Servo-Befehle laufen.
 | `GET /api/status` | Zustand, laufende Bewegung, Soll-Winkel, Version | nein |
 | `POST /api/stop` | sofort anhalten | nein |
 | `POST /api/session` | mit Passwort anmelden, liefert ein Sitzungs-Token | – |
+| `DELETE /api/session` | eigene Anmeldung beenden | – |
 | `GET /api/motions` | Liste, höchstens 32 Einträge | ja |
 | `GET`/`PUT`/`DELETE /api/motions/{id}` | lesen, speichern, löschen | ja |
 | `POST /api/playback` | Bewegung starten, eigene oder von Sesame | ja |

@@ -39,6 +39,12 @@ test('sends the token after login and forgets it when the robot refuses it', asy
   assert.equal(robot.isLoggedIn, false);
 });
 
+test('forgets the login on logout, even when the robot is unreachable', async () => {
+  const robot = createRobotClient({ storage: memoryStorage('abc'), fetch: async () => { throw new TypeError('offline'); } });
+  await assert.rejects(robot.logout(), TypeError);
+  assert.equal(robot.isLoggedIn, false);
+});
+
 test('keeps an existing login when a new password is wrong', async () => {
   const answer = Response.json({ error: { code: 'WRONG_PASSWORD', message: 'Passwort ist falsch' } }, { status: 401 });
   const robot = clientAnswering(answer, memoryStorage('abc'));

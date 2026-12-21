@@ -17,8 +17,22 @@ test('needs the password for settings and keeps the login after a reload', async
   await expect(wifi(page)).toBeVisible();
 });
 
+test('stays logged in in a new tab until logging out', async ({ page, context }) => {
+  await page.goto('/');
+  await login(page);
+  await expect(wifi(page)).toBeVisible();
+  const second = await context.newPage();
+  await second.goto('/');
+  await expect(wifi(second)).toBeVisible();
+  await second.getByRole('button', { name: 'Abmelden' }).click();
+  await expect(second.getByRole('button', { name: 'Anmelden' })).toBeVisible();
+  await expect(second.getByRole('button', { name: 'Abmelden' })).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Anmelden' })).toBeVisible();
+});
+
 test('asks for the password again when the login has expired', async ({ page }) => {
-  await page.addInitScript(() => sessionStorage.setItem('robotToken', 'expired'));
+  await page.addInitScript(() => localStorage.setItem('robotToken', 'expired'));
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Anmelden' })).toBeVisible();
   await expect(wifi(page)).toBeHidden();

@@ -18,7 +18,7 @@ export class RobotError extends Error {
   }
 }
 
-/** Einzige Stelle im Editor, die mit dem Roboter spricht. storage behält die Anmeldung, etwa sessionStorage. */
+/** Einzige Stelle im Editor, die mit dem Roboter spricht. storage behält die Anmeldung, etwa localStorage. */
 export function createRobotClient({ fetch, storage }) {
   async function request(method, path, content) {
     const token = storage.getItem(TOKEN_KEY);
@@ -41,6 +41,13 @@ export function createRobotClient({ fetch, storage }) {
     },
     async login(password) {
       storage.setItem(TOKEN_KEY, (await request('POST', '/api/session', { password })).token);
+    },
+    async logout() {
+      try {
+        await request('DELETE', '/api/session');
+      } finally {
+        storage.removeItem(TOKEN_KEY);
+      }
     },
     /** Soll-Winkel stehen in der Reihenfolge von SERVO_NAMES, null heißt: seit dem Start nicht bewegt. */
     async getStatus() {

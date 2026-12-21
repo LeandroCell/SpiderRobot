@@ -1,10 +1,11 @@
+#include <vector>
 #include "Arduino.h"
 #include "check.h"
 #include "../spider-robot/session-auth.h"
 #include "../spider-robot/request-budget.h"
 #include "../spider-robot/request-rules.h"
 
-static const uint64_t HOUR = 3600ull * 1000;
+static const uint64_t DAY = 24 * 3600ull * 1000;
 static uint32_t counter = 1;
 static uint32_t nextRandom() { return counter++; }
 
@@ -29,8 +30,8 @@ int main() {
     CHECK(auth.isValid(("Bearer " + valid).c_str(), 1000));
     CHECK(!auth.isValid(valid.c_str(), 1000));
     CHECK(!auth.isValid(("Bearer " + valid + "0").c_str(), 1000));
-    CHECK(auth.isValid(("Bearer " + valid).c_str(), 1000 + 12 * HOUR - 1));
-    CHECK(!auth.isValid(("Bearer " + valid).c_str(), 1000 + 12 * HOUR));
+    CHECK(auth.isValid(("Bearer " + valid).c_str(), 1000 + 30 * DAY - 1));
+    CHECK(!auth.isValid(("Bearer " + valid).c_str(), 1000 + 30 * DAY));
   }
   {  // Sperre nach fünf Fehlversuchen, auch für das richtige Passwort
     SessionAuth auth("right password", nextRandom);
@@ -42,12 +43,58 @@ int main() {
     for (int i = 0; i < 4; i++) CHECK(auth.login("wrong", 40000, token) == LoginResult::WrongPassword);
     CHECK(auth.login("right password", 40000, token) == LoginResult::Ok);
   }
-  {  // Vier Geräte gleichzeitig, das fünfte verdrängt das älteste
+  {  // Acht Geräte gleichzeitig, das neunte verdrängt das älteste
     SessionAuth auth("right password", nextRandom);
-    std::string tokens[5];
-    for (int i = 0; i < 5; i++) tokens[i] = "Bearer " + login(auth, "right password", 1000 + i);
+    std::string tokens[9];
+    for (int i = 0; i < 9; i++) tokens[i] = "Bearer " + login(auth, "right password", 1000 + i);
     CHECK(!auth.isValid(tokens[0].c_str(), 2000));
-    for (int i = 1; i < 5; i++) CHECK(auth.isValid(tokens[i].c_str(), 2000));
+    for (int i = 1; i < 9; i++) CHECK(auth.isValid(tokens[i].c_str(), 2000));
+  }
+  {  // Auch über Neustarts hinweg verdrängt eine neue Anmeldung immer die älteste
+    std::vector<std::string> tokens;
+    SavedSessions saved = {};
+    for (int i = 0; i < 20; i++) {
+      SessionAuth auth("right password", nextRandom);
+      auth.restore(saved, 5);
+      tokens.push_back("Bearer " + login(auth, "right password", 1000));
+      if (i % 3 == 0) tokens.push_back("Bearer " + login(auth, "right password", 2000));
+      for (size_t k = 0; k < tokens.size(); k++) CHECK(auth.isValid(tokens[k].c_str(), 3000) == (k + 8 >= tokens.size()));
+      saved = auth.save(3000);
+    }
+  }
+  {  // Abmelden beendet nur die eigene Anmeldung
+    SessionAuth auth("right password", nextRandom);
+    const std::string first = "Bearer " + login(auth, "right password", 1000);
+    const std::string second = "Bearer " + login(auth, "right password", 1000);
+    CHECK(!auth.logout("Bearer ", 2000));
+    CHECK(auth.logout(first.c_str(), 2000));
+    CHECK(!auth.logout(first.c_str(), 2000));
+    CHECK(!auth.isValid(first.c_str(), 2000));
+    CHECK(auth.isValid(second.c_str(), 2000));
+  }
+  {  // Anmeldungen überstehen einen Neustart, freie und beschädigte Plätze öffnen nichts
+    SessionAuth before("right password", nextRandom);
+    const std::string token = "Bearer " + login(before, "right password", 1000);
+    const std::string loggedOut = "Bearer " + login(before, "right password", 1000);
+    before.logout(loggedOut.c_str(), 1000);
+    SavedSessions saved = before.save(1000);
+
+    SessionAuth after("right password", nextRandom);
+    after.restore(saved, 5);
+    CHECK(after.isValid(token.c_str(), 10));
+    CHECK(!after.isValid(loggedOut.c_str(), 10));
+    CHECK(!after.isValid("Bearer ", 10));
+    CHECK(!after.isValid(token.c_str(), 5 + 30 * DAY));
+
+    SavedSessions expired = before.save(1000 + 30 * DAY);
+    SessionAuth later("right password", nextRandom);
+    later.restore(expired, 5);
+    CHECK(!later.isValid(token.c_str(), 10));
+
+    memset(&saved, 'x', sizeof(saved));  // ohne Nullbyte
+    SessionAuth damaged("right password", nextRandom);
+    damaged.restore(saved, 5);
+    CHECK(!damaged.isValid(("Bearer " + std::string(32, 'x')).c_str(), 10));
   }
 
   CHECK(isPublicRequest(true, "/api/status", false));
