@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { parseMotion } from '../editor/motion.js';
-import { motionCommands } from '../editor/playback.js';
+import { motionCommands, SERVO_GAP_MS } from '../editor/playback.js';
 import { readFirmwareBuildId } from './firmware-image.mjs';
 
 export const FAKE_PASSWORD = 'simulierter-roboter';
@@ -10,7 +10,6 @@ const SESSION_SECONDS = 30 * 24 * 60 * 60;
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_MS = 30_000;
 const MAX_STORED_MOTIONS = 32;
-const SERVO_GAP_MS = 20;
 const SESAME_COMMANDS = [
   'forward', 'backward', 'left', 'right', 'rest', 'stand', 'wave', 'dance', 'swim', 'point', 'pushup', 'bow', 'cute',
   'freaky', 'worm', 'shake', 'shrug', 'dead', 'crab',

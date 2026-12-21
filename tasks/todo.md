@@ -76,7 +76,7 @@ Für jede Aufgabe gilt: Tests zuerst, `npm run check` grün, Änderungen gelesen
   - Fertig: zeigt acht Winkel richtig an, auch live die Bewegung des verbundenen Roboters, drehbar mit Maus, Finger und Tastatur. Ohne WebGL erscheint ein Hinweis und der Editor bleibt nutzbar.
   - Prüfen: Grundstellung, Stand und einzelne Gelenke im Browser
   - Braucht: T3
-- [ ] **T16 Posen bearbeiten**
+- [x] **T16 Posen bearbeiten**
   - Fertig: Posen anlegen, kopieren, verschieben, löschen. Winkel und Dauer ändern. Rückgängig und Wiederholen.
   - Prüfen: Playwright mit Maus und nur mit Tastatur
   - Braucht: T10, T15

@@ -1,3 +1,6 @@
+/** Standard der Firmware (motorCurrentDelay): Pause zwischen zwei Servo-Befehlen, schont die Stromversorgung. */
+export const SERVO_GAP_MS = 20;
+
 /**
  * Ablauf einer Bewegung als Folge von Ereignissen, gleiche Regeln wie firmware/spider-robot/motion-player.h.
  * gapMs ist die Pause zwischen zwei Servo-Befehlen. Endlose Bewegungen liefern endlos viele Ereignisse.
@@ -26,4 +29,13 @@ export function* motionCommands(motion, gapMs) {
     }
   }
   yield { timeMs: poseStartMs, type: 'end' };
+}
+
+/** Dauer jeder Pose in Millisekunden. Sie ist länger als eingestellt, wenn die Servo-Pausen nicht hineinpassen. */
+export function poseDurations(motion, gapMs) {
+  const starts = [];
+  for (const { timeMs, type } of motionCommands({ ...motion, repeat: 1 }, gapMs)) {
+    if (type === 'pose' || type === 'end') starts.push(timeMs);
+  }
+  return starts.slice(1).map((end, i) => end - starts[i]);
 }

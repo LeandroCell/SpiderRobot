@@ -22,3 +22,8 @@ export async function login(page, password = FAKE_PASSWORD) {
   await page.getByLabel('Passwort', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Anmelden' }).click();
 }
+
+/** Zeigt den verbundenen Roboter statt der bearbeiteten Bewegung. */
+export async function showLive(page) {
+  await page.getByRole('button', { name: /^Roboter live/ }).click();
+}

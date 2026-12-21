@@ -1,4 +1,4 @@
-import { expect, test } from './robot-test.js';
+import { expect, showLive, test } from './robot-test.js';
 
 const canvas = (page) => page.getByRole('application', { name: /3D-Roboter/ });
 const picture = (page) => canvas(page).screenshot();
@@ -15,6 +15,7 @@ async function openStage(page) {
   await page.goto('/');
   await expect(canvas(page)).toHaveAttribute('data-ready', '');
   await expect(page.locator('#connection')).toHaveText('Verbunden');
+  await showLive(page);
 }
 
 test('shows the pose the connected robot reports and follows it', async ({ page }) => {

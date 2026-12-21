@@ -1,4 +1,4 @@
-import { expect, login, openRobotPanel, test } from './robot-test.js';
+import { expect, login, openRobotPanel, showLive, test } from './robot-test.js';
 
 test('shows the status of the simulated robot', async ({ page }) => {
   const errors = [];
@@ -8,6 +8,7 @@ test('shows the status of the simulated robot', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: 'SpiderRobot' })).toBeVisible();
   await expect(page.locator('#connection')).toHaveText('Verbunden');
+  await showLive(page);
   await openRobotPanel(page);
   await expect(page.getByText('0.1.0')).toBeVisible();
   await expect(page.getByRole('row')).toHaveCount(5);
@@ -42,6 +43,7 @@ const movingStatus = {
 test('shows the movement and the angle of every servo', async ({ page }) => {
   await page.route('**/api/status', (route) => route.fulfill({ json: movingStatus }));
   await page.goto('/');
+  await showLive(page);
   await expect(page.locator('#current-command')).toHaveText('wave');
   await expect(page.locator('#angles tr')).toHaveText([
     'Vorn links30°70°', 'Vorn rechts10°60°', 'Hinten links40°–', 'Hinten rechts20°50°',
@@ -52,6 +54,7 @@ test('follows a quick movement closely', async ({ page }) => {
   let requests = 0;
   await page.route('**/api/status', (route) => route.fulfill({ json: { ...movingStatus, angles: Array(8).fill(++requests % 181) } }));
   await page.goto('/');
+  await showLive(page);
   await expect(page.locator('#current-command')).toHaveText('wave');
   const before = requests;
   await page.waitForTimeout(1500);
@@ -61,12 +64,14 @@ test('follows a quick movement closely', async ({ page }) => {
 test('names a stored motion while it plays', async ({ page }) => {
   await page.route('**/api/status', (route) => route.fulfill({ json: { ...movingStatus, currentCommand: '', currentMotion: 'winken-2' } }));
   await page.goto('/');
+  await showLive(page);
   await expect(page.locator('#current-command')).toHaveText('winken-2');
 });
 
 test('does not show old values as current after the connection is lost', async ({ page }) => {
   await page.route('**/api/status', (route) => route.fulfill({ json: movingStatus }));
   await page.goto('/');
+  await showLive(page);
   await expect(page.locator('#current-command')).toHaveText('wave');
   await page.unroute('**/api/status');
   await page.route('**/api/status', (route) => route.abort());

@@ -40,9 +40,18 @@
       <p class="secondary">Firmware <span id="firmware-version" class="number">–</span></p>
       <button id="logout" type="button" class="quiet" hidden>Abmelden</button>
     </section>
-    <main>
+    <main data-mode="draft">
+      <section id="motion-bar" aria-label="Bewegung">
+        <input id="motion-name" type="text" maxlength="40" autocomplete="off" aria-label="Name der Bewegung">
+        <button id="undo" type="button" class="quiet icon" aria-label="Rückgängig" title="Rückgängig (Strg+Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 4 10l5 5M4 10h10a5.5 5.5 0 0 1 0 11h-3"/></svg></button>
+        <button id="redo" type="button" class="quiet icon" aria-label="Wiederholen" title="Wiederholen (Strg+Y)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 5 5-5 5M20 10H10a5.5 5.5 0 0 0 0 11h3"/></svg></button>
+      </section>
       <section id="stage" aria-label="3D-Ansicht">
         <canvas id="stage-canvas" tabindex="0" role="application" aria-label="3D-Roboter, mit den Pfeiltasten drehen"></canvas>
+        <div id="stage-mode" class="segments" role="group" aria-label="Was die Ansicht zeigt">
+          <button type="button" data-mode="draft" aria-pressed="true">Entwurf</button>
+          <button type="button" data-mode="live" aria-pressed="false">Roboter live<span id="live-moving" hidden>, bewegt sich</span></button>
+        </div>
         <div id="stage-views" role="group" aria-label="Blickrichtung">
           <button type="button" class="quiet" data-view="diagonal">Schräg</button>
           <button type="button" class="quiet" data-view="front">Vorn</button>
@@ -53,6 +62,26 @@
           <div id="stage-leg-image"></div>
           <p>Dieser Browser kann den Roboter nicht in 3D zeigen, dafür braucht er WebGL. Hier siehst du die Beine von oben. Alles andere funktioniert wie gewohnt.</p>
         </div>
+      </section>
+      <section id="strip-area" aria-label="Posen">
+        <div class="actions">
+          <button id="add-pose" type="button">Pose hinzufügen</button>
+          <button id="duplicate-pose" type="button" class="quiet">Duplizieren</button>
+          <button id="move-pose-left" type="button" class="quiet icon" aria-label="Pose nach links schieben" title="Nach links schieben"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6"/></svg></button>
+          <button id="move-pose-right" type="button" class="quiet icon" aria-label="Pose nach rechts schieben" title="Nach rechts schieben"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
+          <button id="remove-pose" type="button" class="quiet">Löschen</button>
+        </div>
+        <div id="strip" role="listbox" aria-label="Posen" aria-orientation="horizontal"></div>
+      </section>
+      <section id="pose" aria-labelledby="pose-title">
+        <div id="pose-head">
+          <h2 id="pose-title"></h2>
+          <label>Dauer <input id="duration" type="number" step="1" required aria-describedby="duration-note"> ms</label>
+        </div>
+        <p id="duration-note" class="secondary"></p>
+        <p id="pose-face" class="secondary"></p>
+        <div id="legs"></div>
+        <p class="secondary">Regler nach rechts: Hüfte nach vorn, Knie nach oben.</p>
       </section>
       <section id="live" aria-labelledby="live-title">
         <h2 id="live-title">Roboter jetzt</h2>

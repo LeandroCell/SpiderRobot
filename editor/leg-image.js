@@ -13,7 +13,7 @@ function shape(name, attributes) {
  * Die Farben stehen in style.css unter .leg-image.
  */
 export function createLegImage(angles) {
-  const image = shape('svg', { viewBox: '-104 -104 208 208', class: 'leg-image', 'aria-hidden': 'true' });
+  const image = shape('svg', { viewBox: '-100 -88 200 176', class: 'leg-image', 'aria-hidden': 'true' });
   image.append(shape('path', { class: 'body', d: 'M-20 -32 L0 -42 L20 -32 V32 H-20 Z' }));
   for (const { hip, knee, foot, onGround } of robotPose(angles).legs) {
     const points = [hip, knee, foot].map(({ right, front }) => `${right.toFixed(1)},${(-front).toFixed(1)}`).join(' ');

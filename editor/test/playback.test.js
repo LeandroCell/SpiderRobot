@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { parseMotion } from '../motion.js';
-import { motionCommands } from '../playback.js';
+import { motionCommands, poseDurations } from '../playback.js';
 
 const FIXTURES = new URL('../../fixtures/', import.meta.url);
 const readMotion = (name) => parseMotion(readFileSync(new URL(`motions/valid/${name}.json`, FIXTURES)));
@@ -29,4 +29,9 @@ test('announces every pose, even when nothing moves', () => {
   // Diese Bewegung hat nur eine Pose: Nach dem ersten Durchlauf bewegt sich nichts mehr.
   const events = [...motionCommands(readMotion('smallest-values'), 20).take(1000)];
   assert.equal(events.at(-1).type, 'pose');
+});
+
+test('tells how long each pose really takes, including the servo pauses', () => {
+  const poses = [{ angles: Array(8).fill(90), durationMs: 20 }, { angles: Array(8).fill(90), durationMs: 20 }, { angles: Array(8).fill(90).with(0, 1).with(1, 1), durationMs: 20 }];
+  assert.deepEqual(poseDurations({ version: 1, name: 'x', repeat: 0, poses }, 20), [160, 20, 40]);
 });

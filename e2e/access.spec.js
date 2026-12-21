@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { FAKE_PASSWORD } from '../tools/fake-robot.mjs';
-import { expect, login, openRobotPanel, test } from './robot-test.js';
+import { expect, login, openRobotPanel, showLive, test } from './robot-test.js';
 
 const wifi = (page) => page.getByRole('region', { name: 'Heimnetz' });
 
@@ -48,7 +48,7 @@ test('stops the robot without a login', async ({ page, request, baseURL }) => {
   const { token } = await (await request.post(`${baseURL}/api/session`, { data: { password: FAKE_PASSWORD } })).json();
   await request.post(`${baseURL}/api/command`, { data: { command: 'wave' }, headers: { authorization: `Bearer ${token}` } });
   await page.goto('/');
-  await openRobotPanel(page);
+  await showLive(page);
   await expect(page.locator('#current-command')).toHaveText('wave');
   await page.getByRole('button', { name: 'Stopp' }).click();
   await expect(page.locator('#current-command')).toHaveText('keine');

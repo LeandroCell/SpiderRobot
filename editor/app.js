@@ -1,36 +1,115 @@
-import { createRobotClient, InvalidAnswerError, RobotError, SERVO_NAMES } from './robot-client.js';
-import { LEGS } from './robot-pose.js';
+import { createDraft } from './draft.js';
+import { createLivePanel, setText } from './live-panel.js';
+import { addPose, changePose, createMotion, duplicatePose, movePose, normalizeName, removePose, setAngle } from './motion-edit.js';
+import { MAX_POSES } from './motion.js';
+import { poseDurations, SERVO_GAP_MS } from './playback.js';
+import { createPosePanel } from './pose-panel.js';
+import { createPoseStrip } from './pose-strip.js';
+import { createRobotClient, InvalidAnswerError, RobotError } from './robot-client.js';
 import { createStage } from './stage.js';
 import { createWifiPanel } from './wifi-panel.js';
 
 const IDLE_POLL_MS = 500;
 const MOVING_POLL_MS = 200; // seltener verpasst man bei schnellen Bewegungen ganze Posen
 
-const robot = createRobotClient({ fetch: window.fetch.bind(window), storage: window.localStorage });
-const connection = document.querySelector('#connection');
-const message = document.querySelector('#message');
-const loginForm = document.querySelector('#login');
-const logoutButton = document.querySelector('#logout');
-const robotPanel = document.querySelector('#robot-panel');
-const robotToggle = document.querySelector('#robot-toggle');
-const wifiPanel = createWifiPanel({ robot, showError });
+const element = (id) => document.getElementById(id);
+const message = element('message');
 const stage = createStage();
 
-const angleCells = [];
-for (const { name, hip, knee } of LEGS) {
-  const row = document.querySelector('#angles').insertRow();
-  const header = document.createElement('th');
-  header.scope = 'row';
-  header.textContent = name;
-  row.append(header);
-  angleCells[hip] = row.insertCell();
-  angleCells[knee] = row.insertCell();
+// ---------- Entwurf ----------
+
+const draft = createDraft(createMotion('Neue Bewegung'), showDraft);
+const strip = createPoseStrip({ onSelect: draft.select, onRemove: () => draft.edit(removePose(draft.motion, draft.selected)) });
+const posePanel = createPosePanel({
+  onAngle: (servo, angle) => draft.edit(setAngle(draft.motion, draft.selected, servo, angle), { step: `angle ${servo}` }),
+  onDuration: (durationMs) => draft.edit(changePose(draft.motion, draft.selected, { durationMs }), { step: 'duration' }),
+  onDone: draft.endStep,
+  onLeg: stage.highlight,
+});
+const nameField = element('motion-name');
+
+function showDraft() {
+  const { motion, selected, pose } = draft;
+  const count = motion.poses.length;
+  strip.show(motion.poses, selected);
+  posePanel.show(pose, selected, count, poseDurations(motion, SERVO_GAP_MS)[selected]);
+  if (nameField !== document.activeElement) nameField.value = motion.name;
+  element('undo').disabled = !draft.canUndo;
+  element('redo').disabled = !draft.canRedo;
+  element('add-pose').disabled = element('duplicate-pose').disabled = count >= MAX_POSES;
+  element('move-pose-left').disabled = selected === 0;
+  element('move-pose-right').disabled = selected === count - 1;
+  element('remove-pose').disabled = count === 1;
+  showAngles();
 }
 
-// Nur bei Änderung schreiben, sonst liest ein Screenreader den Status jede Sekunde vor.
-function setText(element, text) {
-  if (element.textContent !== text) element.textContent = text;
+/** Ein Knopf, der sich selbst abschaltet, verlöre den Fokus. Dann geht er an die ausgewählte Pose. */
+function onClick(id, action) {
+  const button = element(id);
+  button.addEventListener('click', () => {
+    action();
+    if (button.disabled) document.querySelector('#strip [aria-selected="true"]').focus();
+  });
 }
+
+const editPoses = (change, step) => draft.edit(change(draft.motion, draft.selected), { select: draft.selected + step });
+onClick('add-pose', () => editPoses(addPose, 1));
+onClick('duplicate-pose', () => editPoses(duplicatePose, 1));
+onClick('remove-pose', () => editPoses(removePose, 0));
+onClick('move-pose-left', () => editPoses((motion, index) => movePose(motion, index, index - 1), -1));
+onClick('move-pose-right', () => editPoses((motion, index) => movePose(motion, index, index + 1), 1));
+onClick('undo', draft.undo);
+onClick('redo', draft.redo);
+
+nameField.addEventListener('input', () => {
+  const name = normalizeName(nameField.value);
+  if (name && name !== draft.motion.name) draft.edit({ ...draft.motion, name }, { step: 'name' });
+});
+nameField.addEventListener('change', () => {
+  draft.endStep();
+  nameField.value = draft.motion.name;
+});
+
+document.addEventListener('keydown', (event) => {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || mode !== 'draft') return;
+  // In Textfeldern gilt das Rückgängig des Browsers.
+  if (event.target.matches('input:not([type="number"], [type="range"])')) return;
+  const key = event.key.toLowerCase();
+  if (key === 'z' && !event.shiftKey) draft.undo();
+  else if (key === 'y' || (key === 'z' && event.shiftKey)) draft.redo();
+  else return;
+  event.preventDefault();
+});
+
+// ---------- Ansicht: Entwurf oder Roboter live ----------
+
+let mode = 'draft';
+let robotAngles = null; // zuletzt gemeldet, unbekannte als 90
+
+function showAngles() {
+  if (mode === 'draft') stage.setAngles(draft.pose.angles);
+  else if (robotAngles) stage.setAngles(robotAngles);
+}
+
+function setMode(next) {
+  mode = next;
+  document.querySelector('main').dataset.mode = mode;
+  for (const button of element('stage-mode').children) button.setAttribute('aria-pressed', button.dataset.mode === mode);
+  showAngles();
+}
+
+for (const button of element('stage-mode').children) button.addEventListener('click', () => setMode(button.dataset.mode));
+
+// ---------- Roboter ----------
+
+const robot = createRobotClient({ fetch: window.fetch.bind(window), storage: window.localStorage });
+const livePanel = createLivePanel();
+const connection = element('connection');
+const loginForm = element('login');
+const logoutButton = element('logout');
+const robotPanel = element('robot-panel');
+const robotToggle = element('robot-toggle');
+const wifiPanel = createWifiPanel({ robot, showError });
 
 function showConnection(state, text) {
   connection.dataset.state = state;
@@ -60,28 +139,22 @@ function showWorkspace() {
   wifiPanel.open();
 }
 
-function showValues({ firmwareVersion, currentCommand, angles }) {
-  setText(document.querySelector('#firmware-version'), firmwareVersion);
-  setText(document.querySelector('#current-command'), currentCommand);
-  angles.forEach((angle, index) => setText(angleCells[index], angle === null ? '–' : `${angle}°`));
-}
-
-function clearValues() {
-  showValues({ firmwareVersion: '–', currentCommand: '–', angles: SERVO_NAMES.map(() => null) });
-}
-
 async function poll() {
   let interval = IDLE_POLL_MS;
   try {
-    const status = await robot.getStatus();
-    const movement = status.currentCommand || status.currentMotion;
+    const { firmwareVersion, currentCommand, currentMotion, angles } = await robot.getStatus();
+    const movement = currentCommand || currentMotion;
     if (movement) interval = MOVING_POLL_MS;
-    showValues({ ...status, currentCommand: movement || 'keine' });
-    stage.setAngles(status.angles.map((angle) => angle ?? 90));
-    document.querySelector('#live-note').hidden = !status.angles.includes(null);
+    setText(element('firmware-version'), firmwareVersion);
+    livePanel.show(movement || 'keine', angles);
+    element('live-moving').hidden = !movement;
+    robotAngles = angles.map((angle) => angle ?? 90);
+    if (mode === 'live') showAngles();
     showConnection('connected', 'Verbunden');
   } catch (error) {
-    clearValues();
+    setText(element('firmware-version'), '–');
+    livePanel.clear();
+    element('live-moving').hidden = true;
     showConnection('lost', error instanceof InvalidAnswerError
       ? 'Der Roboter antwortet unerwartet. Passt die Firmware-Version?'
       : 'Keine Verbindung zum Roboter, neuer Versuch läuft');
@@ -96,7 +169,7 @@ robotPanel.addEventListener('keydown', (event) => {
   robotToggle.focus();
 });
 
-document.querySelector('#stop').addEventListener('click', async () => {
+element('stop').addEventListener('click', async () => {
   try {
     await robot.stop();
     message.textContent = 'Angehalten';
@@ -130,7 +203,8 @@ logoutButton.addEventListener('click', async () => {
   showLogin();
 });
 
-clearValues();
+showDraft();
+livePanel.clear();
 poll();
 if (robot.isLoggedIn) showWorkspace();
 else showLogin();
