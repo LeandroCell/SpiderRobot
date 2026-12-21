@@ -1,6 +1,7 @@
 // Diese Regeln gelten für den simulierten und den echten Roboter:
 // ROBOT_URL=http://spider-robot.local npm run test:robot
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { after, before, test } from 'node:test';
 import { readRobotPassword } from '../deploy.mjs';
@@ -38,7 +39,7 @@ async function assertError(response, status, code) {
 }
 
 const PROTECTED = [
-  ['POST', '/api/command'], ['GET', '/api/wifi'], ['GET', '/api/wifi/scan'], ['PUT', '/api/wifi'],
+  ['POST', '/api/command'], ['GET', '/api/motions'], ['GET', '/api/motions/a'], ['PUT', '/api/motions/a'], ['DELETE', '/api/motions/a'], ['GET', '/api/wifi'], ['GET', '/api/wifi/scan'], ['PUT', '/api/wifi'],
   ['DELETE', '/api/wifi'], ['POST', '/api/firmware'], ['PUT', '/api/editor-files/app.js.gz'], ['GET', '/api/missing'],
 ];
 
@@ -116,6 +117,78 @@ test('refuses firmware with a missing or wrong checksum and keeps running', asyn
   const wrong = { authorization, 'x-firmware-sha256': '0'.repeat(64) };
   await assertError(await post('/api/firmware', body, wrong), 422, 'INVALID_FIRMWARE');
   assert.equal((await (await call('GET', '/api/status')).json()).buildId, before);
+});
+
+const motionFixture = (path) => readFileSync(new URL(`../../fixtures/motions/${path}.json`, import.meta.url));
+const motionPath = (id) => `/api/motions/${id}`;
+const listMotions = async () => (await (await call('GET', '/api/motions', { headers: { authorization } })).json()).motions;
+
+test('stores, replaces, lists and deletes a motion', async (t) => {
+  const headers = { authorization };
+  const path = motionPath('contract-test');
+  t.after(() => call('DELETE', path, { headers }));
+
+  for (const name of ['wave', 'escaped-text', 'exactly-16-kb']) {
+    const body = motionFixture(`valid/${name}`);
+    for (let i = 0; i < 2; i++) assert.equal((await call('PUT', path, { headers, body })).status, 200);
+    const stored = await call('GET', path, { headers });
+    assert.match(stored.headers.get('content-type'), /application\/json/);
+    assert.deepEqual(Buffer.from(await stored.arrayBuffer()), body);
+    const entry = (await listMotions()).find(({ id }) => id === 'contract-test');
+    assert.deepEqual(entry, { id: 'contract-test', name: JSON.parse(body).name });
+  }
+
+  for (let i = 0; i < 2; i++) assert.equal((await call('DELETE', path, { headers })).status, 200);
+  await assertError(await call('GET', path, { headers }), 404, 'NOT_FOUND');
+  assert.ok((await listMotions()).every(({ id }) => id !== 'contract-test'));
+});
+
+test('refuses an invalid motion and keeps the stored one', async (t) => {
+  const headers = { authorization };
+  const path = motionPath('contract-test');
+  t.after(() => call('DELETE', path, { headers }));
+  const wave = motionFixture('valid/wave');
+  await call('PUT', path, { headers, body: wave });
+  for (const name of ['empty-file', 'truncated', 'nul-after-end', 'invalid-utf8', 'duplicate-field', 'angle-too-large']) {
+    await assertError(await call('PUT', path, { headers, body: motionFixture(`invalid/${name}`) }), 422, 'VALIDATION_ERROR');
+  }
+  await assertError(await call('PUT', path, { headers, body: motionFixture('invalid/over-16-kb') }), 413, 'TOO_LARGE');
+  assert.deepEqual(Buffer.from(await (await call('GET', path, { headers })).arrayBuffer()), wave);
+});
+
+test('refuses unexpected motion ids', async () => {
+  const headers = { authorization };
+  for (const id of ['', 'A', 'a_b', 'a.json', '.upload', '%2e%2e%5ca', 'a%20b', 'x'.repeat(33)]) {
+    for (const method of ['GET', 'PUT', 'DELETE']) {
+      const body = method === 'PUT' ? motionFixture('valid/wave') : undefined;
+      await assertError(await call(method, motionPath(id), { headers, body }), 422, 'VALIDATION_ERROR');
+    }
+  }
+});
+
+// fetch() würde die Klammern kodieren.
+test('does not confuse a literal {} in the path with the previous motion', async (t) => {
+  const headers = { authorization };
+  t.after(() => call('DELETE', motionPath('contract-test'), { headers }));
+  await call('PUT', motionPath('contract-test'), { headers, body: motionFixture('valid/wave') });
+  const status = await new Promise((resolve, reject) => {
+    const { hostname, port } = new URL(robotUrl);
+    request({ hostname, port, path: '/api/motions/{}', method: 'DELETE', headers }, (res) => resolve(res.resume().statusCode)).on('error', reject).end();
+  });
+  assert.equal(status, 422);
+  assert.ok((await listMotions()).some(({ id }) => id === 'contract-test'));
+});
+
+test('stores 32 motions, but not one more', async (t) => {
+  const headers = { authorization };
+  const free = 32 - (await listMotions()).length;
+  const ids = Array.from({ length: free }, (_, i) => `contract-test-${i}`);
+  t.after(async () => { for (const id of ids) await call('DELETE', motionPath(id), { headers }); });
+  const body = motionFixture('valid/wave');
+  for (const id of ids) assert.equal((await call('PUT', motionPath(id), { headers, body })).status, 200);
+  assert.equal((await listMotions()).length, 32);
+  await assertError(await call('PUT', motionPath('one-too-many'), { headers, body }), 409, 'LIMIT_REACHED');
+  if (free > 0) assert.equal((await call('PUT', motionPath(ids[0]), { headers, body })).status, 200);
 });
 
 // Muss der letzte Test sein: Er sperrt die Anmeldung für 30 Sekunden.

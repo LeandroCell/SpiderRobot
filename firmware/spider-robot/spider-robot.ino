@@ -564,6 +564,7 @@ void setup() {
   WiFi.mode(WIFI_AP);
   preferences.begin("wifi");
   if (!LittleFS.begin(true)) Serial.println("LittleFS not available.");
+  readStoredMotions();
 
   // --- ACCESS POINT CONFIGURATION ---
   WiFi.softAP(AP_SSID, AP_PASS);

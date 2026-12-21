@@ -24,6 +24,16 @@ inline bool isEditorFileName(const char* name) {
   return true;
 }
 
+// Kennung einer eigenen Bewegung, zugleich ihr Dateiname.
+inline bool isMotionId(const char* id) {
+  const size_t length = strlen(id);
+  if (length < 1 || length > 32) return false;
+  for (const char* c = id; *c; c++) {
+    if (!((*c >= 'a' && *c <= 'z') || (*c >= '0' && *c <= '9') || *c == '-')) return false;
+  }
+  return true;
+}
+
 // Längen nach WPA2. Ein leeres Passwort steht für ein offenes Netz.
 inline bool isWifiInput(const char* ssid, const char* password) {
   const size_t ssidLength = strlen(ssid);

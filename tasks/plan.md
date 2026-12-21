@@ -98,6 +98,9 @@ Stopp-Sperre. Das ist die einzige Stelle, durch die alle Servo-Befehle laufen.
 | `POST /api/firmware` | Firmware aktualisieren | ja |
 
 Fehler haben immer dieselbe Form: `{"error":{"code":"VALIDATION_ERROR","message":"…"}}`.
+`GET /api/motions` liefert `{"motions":[{"id":"winken","name":"Winken"}]}`. `name` ist `null`, wenn die Datei beschädigt
+ist; so lässt sie sich noch löschen. Die Reihenfolge ist nicht festgelegt.
+
 `PUT` und `DELETE` dürfen gefahrlos wiederholt werden. Die alten Sesame-Adressen bleiben, verlangen
 aber ebenfalls die Anmeldung; nur Stopp ist frei.
 
@@ -120,7 +123,8 @@ Schützenswert sind WLAN-Passwort, Firmware und die Kontrolle über die Servos.
 die Steuerung. Das Heimnetz wird später im Browser eingetragen und nur auf dem Chip gespeichert.
 
 **Bleibende Risiken:** Wer im selben WLAN ist, kann den Webserver mit vielen Anfragen ausbremsen, auch den
-Stopp. Jede Anfrage endet aber nach 3 Sekunden. HTTP ist unverschlüsselt. Wer im selben WLAN mitliest, kann das Passwort sehen.
+Stopp. Der Empfang jeder Anfrage endet aber nach 3 Sekunden. Beim Senden wartet der Chip länger, wenn der
+Empfänger nicht liest. HTTP ist unverschlüsselt. Wer im selben WLAN mitliest, kann das Passwort sehen.
 Wer den Chip in der Hand hat, kann ihn auslesen.
 
 ## Gestaltungsrichtung

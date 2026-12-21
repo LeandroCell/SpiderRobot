@@ -1,4 +1,4 @@
-// Prüft die Grundlage am echten Roboter: npm run check:robot -- [--robot http://…]
+// Prüft Updates, Speichern und Stopp am echten Roboter: npm run check:robot -- [--robot http://…] [--only Text]
 // Vorher: npm run build:fw und node tools/in-linux.mjs tools/build-broken-firmware.sh
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -8,7 +8,10 @@ import { parseArgs } from 'node:util';
 import { deployEditor, deployFirmware, login, readRobotPassword } from './deploy.mjs';
 import { readFirmwareBuildId } from './firmware-image.mjs';
 
-const { values } = parseArgs({ options: { robot: { type: 'string', default: 'http://spider-robot.local' } } });
+const { values } = parseArgs({ options: {
+  robot: { type: 'string', default: 'http://spider-robot.local' },
+  only: { type: 'string', default: '' }, // nur Prüfungen, deren Name diesen Text enthält
+} });
 let robotUrl = values.robot;
 const password = await readRobotPassword();
 const firmware = await readFile(new URL('../build/firmware.bin', import.meta.url));
@@ -43,6 +46,17 @@ async function waitForStatus(isWanted, timeoutMs) {
   throw new Error('Zeit abgelaufen');
 }
 
+/** Startet mit derselben Firmware neu. Erst der Neustart macht die alte Anmeldung ungültig. */
+async function reinstallFirmware() {
+  await deployFirmware(robotUrl, headers, firmware);
+  const deadline = Date.now() + 60_000;
+  while ((await call('GET', '/api/wifi').catch(() => null))?.status !== 401) {
+    assert(Date.now() < deadline, 'Roboter hat nicht neu gestartet');
+    await sleep(500);
+  }
+  headers = await login(robotUrl, password);
+}
+
 function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
@@ -55,10 +69,36 @@ async function checkRollback(brokenFirmware) {
 }
 
 const checks = {
-  async 'Firmware-Update gelingt'() {
-    await deployFirmware(robotUrl, headers, firmware);
-    headers = await login(robotUrl, password);
+  async '32 Bewegungen überstehen einen Neustart'() {
+    const { poses, ...wave } = JSON.parse(await readFile(new URL('../fixtures/motions/valid/wave.json', import.meta.url)));
+    wave.poses = Array(32).fill(poses).flat();
+    const before = (await (await call('GET', '/api/motions')).json()).motions;
+    const ids = Array.from({ length: 32 - before.length }, (_, i) => `check-robot-${i}`);
+    let slowestSaveMs = 0;
+    try {
+      for (const [i, id] of ids.entries()) {
+        const saveStart = performance.now();
+        const response = await call('PUT', `/api/motions/${id}`, { ...wave, name: `Prüfung ${i}`, repeat: i });
+        assert(response.ok, `Speichern: Antwort ${response.status}`);
+        slowestSaveMs = Math.max(slowestSaveMs, performance.now() - saveStart);
+      }
+      console.log(`  Speichern dauerte höchstens ${Math.round(slowestSaveMs)} ms`);
+      await reinstallFirmware();
+      const start = performance.now();
+      const { motions } = await (await call('GET', '/api/motions')).json();
+      console.log(`  Liste mit ${motions.length} Bewegungen nach ${Math.round(performance.now() - start)} ms`);
+      assert(motions.length === 32, 'Bewegungen fehlen');
+      for (const [i, id] of ids.entries()) {
+        const stored = await (await call('GET', `/api/motions/${id}`)).json();
+        assert(JSON.stringify(stored) === JSON.stringify({ ...wave, name: `Prüfung ${i}`, repeat: i }), `${id} hat sich verändert`);
+      }
+    } finally {
+      for (const id of ids) await call('DELETE', `/api/motions/${id}`);
+    }
+    const after = (await (await call('GET', '/api/motions')).json()).motions;
+    assert(JSON.stringify(after) === JSON.stringify(before), 'Vorher gespeicherte Bewegungen haben sich geändert');
   },
+  'Firmware-Update gelingt': reinstallFirmware,
   async 'Abgebrochenes Update lässt die Firmware weiterlaufen'() {
     const sha256 = createHash('sha256').update(firmware).digest('hex');
     await uploadPartly('POST', '/api/firmware', firmware, { 'x-firmware-sha256': sha256 });
@@ -124,7 +164,7 @@ const checks = {
 const { networkIP } = await getStatus();
 if (networkIP) robotUrl = `http://${networkIP}`;
 headers = await login(robotUrl, password);
-for (const [name, check] of Object.entries(checks)) {
+for (const [name, check] of Object.entries(checks).filter(([title]) => title.includes(values.only))) {
   try {
     await check();
     console.log(`ok      ${name}`);

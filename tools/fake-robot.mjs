@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { parseMotion } from '../editor/motion.js';
 import { readFirmwareBuildId } from './firmware-image.mjs';
 
 export const FAKE_PASSWORD = 'simulierter-roboter';
@@ -7,6 +8,7 @@ const MAX_BODY_BYTES = 16 * 1024;
 const SESSION_SECONDS = 12 * 60 * 60;
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_MS = 30_000;
+const MAX_STORED_MOTIONS = 32;
 const WIFI_CONNECT_MS = 1200;
 const NETWORKS = [
   { ssid: 'Heimnetz', rssi: -48, secure: true },
@@ -43,6 +45,7 @@ async function readJson(req) {
 export function createFakeRobot({ password = FAKE_PASSWORD } = {}) {
   const sessions = new Map();
   const files = new Map();
+  const motions = new Map();
   const status = {
     firmwareVersion: '0.1.0',
     buildId: '0000000000000000',
@@ -86,6 +89,33 @@ export function createFakeRobot({ password = FAKE_PASSWORD } = {}) {
     }
     if (typeof face === 'string') status.currentFace = face;
     if (typeof name === 'string') status.currentCommand = name === 'stop' ? '' : name;
+    return { ok: true };
+  }
+
+  function listMotions() {
+    return { motions: [...motions].map(([id, content]) => ({ id, name: parseMotion(content).name })) };
+  }
+
+  async function motionFile(req, id) {
+    const content = await readBody(req, MAX_BODY_BYTES);
+    if (!/^[a-z0-9-]{1,32}$/.test(id)) throw new ApiError(422, 'VALIDATION_ERROR', 'Kennung der Bewegung ist ungültig');
+    if (req.method === 'GET') {
+      if (!motions.has(id)) throw new ApiError(404, 'NOT_FOUND', 'Bewegung nicht gefunden');
+      return motions.get(id);
+    }
+    if (req.method === 'DELETE') {
+      motions.delete(id);
+      return { ok: true };
+    }
+    try {
+      parseMotion(content);
+    } catch {
+      throw new ApiError(422, 'VALIDATION_ERROR', 'Bewegung ist ungültig');
+    }
+    if (motions.size >= MAX_STORED_MOTIONS && !motions.has(id)) {
+      throw new ApiError(409, 'LIMIT_REACHED', 'Es sind schon 32 Bewegungen gespeichert');
+    }
+    motions.set(id, content);
     return { ok: true };
   }
 
@@ -137,6 +167,9 @@ export function createFakeRobot({ password = FAKE_PASSWORD } = {}) {
     if (!((sessions.get(req.headers.authorization) ?? 0) > Date.now())) throw new ApiError(401, 'UNAUTHORIZED', 'Anmeldung nötig');
 
     if (route === 'POST /api/command') return command(req);
+    if (route === 'GET /api/motions') return listMotions();
+    const motion = /^(?:GET|PUT|DELETE) \/api\/motions\/([^/]*)$/.exec(route);
+    if (motion) return motionFile(req, motion[1]);
     if (route === 'GET /api/wifi') return wifi;
     if (route === 'GET /api/wifi/scan') return NETWORKS;
     if (route === 'PUT /api/wifi') return connectWifi(req);
@@ -162,7 +195,7 @@ export function createFakeRobot({ password = FAKE_PASSWORD } = {}) {
     }
     req.resume();
     res.writeHead(code, { 'content-type': 'application/json' });
-    res.end(JSON.stringify(body));
+    res.end(Buffer.isBuffer(body) ? body : JSON.stringify(body));
   }
   return Object.assign(handle, { files });
 }

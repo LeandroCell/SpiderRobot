@@ -10,11 +10,18 @@
 #include <esp_timer.h>
 #include <uri/UriBraces.h>
 #include <uri/UriGlob.h>
+#include <algorithm>
+#include <memory>
+#include <vector>
+#include "motion-format.h"
 #include "request-rules.h"
+#include "safe-file.h"
 #include "session-auth.h"
 
 static const int MAX_BODY_BYTES = 16 * 1024;
 static const size_t RESERVED_FOR_USER_DATA = 512 * 1024;
+static const size_t MAX_STORED_MOTIONS = 32;
+static_assert(MAX_BODY_BYTES >= MAX_MOTION_BYTES, "largest motion file must fit into a request");
 
 SessionAuth auth(ROBOT_PASSWORD, esp_random);
 String requestBody;
@@ -80,13 +87,14 @@ void collectBody() {
     requestBody = "";
     acceptBody(MAX_BODY_BYTES);
   } else if (raw.status == RAW_WRITE) {
-    requestBody.concat(raw.buf, raw.currentSize);
+    // Ohne diese Prüfung fehlte bei knappem Speicher ein Stück aus der Mitte.
+    if (!requestBody.concat(raw.buf, raw.currentSize)) refuseBody(503, "OUT_OF_MEMORY", "Zu wenig Arbeitsspeicher");
   } else if (raw.status == RAW_ABORTED) {
     requestBody = "";  // könnte ein Passwort enthalten
   }
 }
 
-void onBody(const char* uri, HTTPMethod method, void (*handler)()) {
+void onBody(const Uri& uri, HTTPMethod method, void (*handler)()) {
   server.on(uri, method, [handler]() {
     handler();
     requestBody = "";
@@ -141,6 +149,111 @@ void handleApiCommand() {
     }
   }
   recordInput();
+  sendOk();
+}
+
+// ---------- Eigene Bewegungen ----------
+
+struct StoredMotion {
+  String id;
+  String name;  // leer = Datei ist beschädigt
+};
+
+// Beim Start gelesen: Alle Dateien zu öffnen dauert zu lange, solange jemand auf Stopp drücken könnte.
+std::vector<StoredMotion> storedMotions;
+Motion checkedMotion;  // für Prüfungen, zu groß für den Stack
+
+String motionPath(const String& id) {
+  return "/motions/" + id + ".json";
+}
+
+bool loadMotion(const String& path, Motion& motion) {
+  File file = LittleFS.open(path);
+  const size_t length = file.size();
+  if (!file || length > MAX_MOTION_BYTES) return false;
+  std::unique_ptr<char[]> json(new (std::nothrow) char[length]);
+  return json && file.readBytes(json.get(), length) == length && parseMotion(json.get(), length, motion);
+}
+
+void readStoredMotions() {
+  if (!LittleFS.exists("/motions")) return;
+  File folder = LittleFS.open("/motions");
+  for (String path = folder.getNextFileName(); path != ""; path = folder.getNextFileName()) {
+    if (!path.endsWith(".json")) continue;
+    const String id = path.substring(path.lastIndexOf('/') + 1, path.length() - 5);
+    // Eine beschädigte Datei bleibt in der Liste, damit man sie löschen kann.
+    storedMotions.push_back({id, loadMotion(path, checkedMotion) ? checkedMotion.name : ""});
+  }
+}
+
+std::vector<StoredMotion>::iterator findStoredMotion(const String& id) {
+  return std::find_if(storedMotions.begin(), storedMotions.end(), [&](const StoredMotion& motion) { return motion.id == id; });
+}
+
+// Nicht pathArg(): Bei der Adresse "/api/motions/{}" lieferte es die Kennung der vorigen Anfrage.
+String lastPathPart() {
+  return server.uri().substring(server.uri().lastIndexOf('/') + 1);
+}
+
+bool hasMotionId() {
+  if (isMotionId(lastPathPart().c_str())) return true;
+  sendError(422, "VALIDATION_ERROR", "Kennung der Bewegung ist ungültig");
+  return false;
+}
+
+void handleListMotions() {
+  String json;
+  for (const StoredMotion& motion : storedMotions) {
+    if (json != "") json += ",";
+    json += "{\"id\":\"" + motion.id + "\",\"name\":" + (motion.name == "" ? "null" : "\"" + jsonEscape(motion.name) + "\"") + "}";
+  }
+  server.send(200, "application/json", "{\"motions\":[" + json + "]}");
+}
+
+void handleGetMotion() {
+  if (!hasMotionId()) return;
+  const String id = lastPathPart();
+  if (findStoredMotion(id) == storedMotions.end()) {
+    sendError(404, "NOT_FOUND", "Bewegung nicht gefunden");
+    return;
+  }
+  File file = LittleFS.open(motionPath(id));
+  if (file) server.streamFile(file, "application/json");
+  else sendError(500, "STORAGE_ERROR", "Bewegung konnte nicht gelesen werden");
+}
+
+void handlePutMotion() {
+  if (!hasMotionId()) return;
+  if (!parseMotion(requestBody.c_str(), requestBody.length(), checkedMotion)) {
+    sendError(422, "VALIDATION_ERROR", "Bewegung ist ungültig");
+    return;
+  }
+  const String id = lastPathPart();
+  const auto stored = findStoredMotion(id);
+  if (stored == storedMotions.end() && storedMotions.size() >= MAX_STORED_MOTIONS) {
+    sendError(409, "LIMIT_REACHED", "Es sind schon 32 Bewegungen gespeichert");
+    return;
+  }
+  const uint8_t* content = reinterpret_cast<const uint8_t*>(requestBody.c_str());
+  if (!saveFile(LittleFS, motionPath(id).c_str(), "/motions/.upload", content, requestBody.length())) {
+    sendError(500, "STORAGE_ERROR", "Bewegung konnte nicht gespeichert werden");
+    return;
+  }
+  if (stored == storedMotions.end()) storedMotions.push_back({id, checkedMotion.name});
+  else stored->name = checkedMotion.name;
+  sendOk();
+}
+
+void handleDeleteMotion() {
+  if (!hasMotionId()) return;
+  const auto stored = findStoredMotion(lastPathPart());
+  if (stored != storedMotions.end()) {
+    if (!LittleFS.remove(motionPath(stored->id))) {
+      sendError(500, "STORAGE_ERROR", "Bewegung konnte nicht gelöscht werden");
+      return;
+    }
+    storedMotions.erase(stored);
+  }
   sendOk();
 }
 
@@ -215,15 +328,24 @@ void handleFirmware() {
 
 // ---------- Editor-Dateien ----------
 
+// Was eigene Bewegungen schon belegen, muss nicht noch einmal frei gehalten werden.
+size_t countUserBytes() {
+  size_t bytes = 0;
+  for (const StoredMotion& motion : storedMotions) bytes += LittleFS.open(motionPath(motion.id)).size();
+  return bytes;
+}
+
 void receiveEditorFile() {
   HTTPRaw& raw = server.raw();
   static const char* temporaryPath = "/www/.upload";
   if (raw.status == RAW_START) {
     uploadComplete = false;
     const size_t freeBytes = LittleFS.totalBytes() - LittleFS.usedBytes();
-    const int available = freeBytes > RESERVED_FOR_USER_DATA ? freeBytes - RESERVED_FOR_USER_DATA : 0;
+    const size_t userBytes = countUserBytes();
+    const size_t reserved = userBytes < RESERVED_FOR_USER_DATA ? RESERVED_FOR_USER_DATA - userBytes : 0;
+    const int available = freeBytes > reserved ? freeBytes - reserved : 0;
     if (!acceptBody(available)) return;
-    if (!isEditorFileName(server.pathArg(0).c_str())) {
+    if (!isEditorFileName(lastPathPart().c_str())) {
       refuseBody(422, "VALIDATION_ERROR", "Dateiname ist ungültig");
       return;
     }
@@ -236,7 +358,7 @@ void receiveEditorFile() {
     editorUpload.flush();  // size() sieht sonst nur, was schon auf dem Speicher ist
     const bool isWhole = editorUpload.size() == raw.totalSize && raw.totalSize > 0;
     editorUpload.close();
-    uploadComplete = isWhole && LittleFS.rename(temporaryPath, "/www/" + server.pathArg(0));
+    uploadComplete = isWhole && LittleFS.rename(temporaryPath, "/www/" + lastPathPart());
   } else {
     if (editorUpload) editorUpload.close();
   }
@@ -311,6 +433,11 @@ void registerRoutes() {
   onBody("/api/session", HTTP_POST, handleLogin);
   onBody("/api/stop", HTTP_POST, handleStop);
   onBody("/api/command", HTTP_POST, handleApiCommand);
+
+  server.on("/api/motions", HTTP_GET, handleListMotions);
+  server.on(UriBraces("/api/motions/{}"), HTTP_GET, handleGetMotion);
+  onBody(UriBraces("/api/motions/{}"), HTTP_PUT, handlePutMotion);
+  onBody(UriBraces("/api/motions/{}"), HTTP_DELETE, handleDeleteMotion);
 
   server.on("/api/wifi", HTTP_GET, handleWifiStatus);
   server.on("/api/wifi/scan", HTTP_GET, handleWifiScan);

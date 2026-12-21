@@ -60,7 +60,7 @@ Für jede Aufgabe gilt: Tests zuerst, `npm run check` grün, Änderungen gelesen
   - Fertig: Beide Seiten liefern für jede Beispielbewegung dieselben Befehle zur selben Zeit. Stopp, Wiederholung und Endlos getestet.
   - Prüfen: `npm test`
   - Braucht: T10
-- [ ] **T12 Speichern auf dem Chip (Sicherheit)**
+- [x] **T12 Speichern auf dem Chip (Sicherheit)**
   - Fertig: 32 Bewegungen überstehen einen Neustart. Ein Stromausfall beim Speichern zerstört keine alte Datei.
   - Prüfen: Schnittstellen-Tests gegen Simulation und Chip
   - Braucht: T5, T10

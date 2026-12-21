@@ -106,5 +106,14 @@ int main() {
     CHECK(budget.isUsedUp(70000));
   }
 
+  CHECK(!isPublicRequest(true, "/api/motions", false));
+  CHECK(!isPublicRequest(true, "/api/motions/wave", false));
+  CHECK(isMotionId("a"));
+  CHECK(isMotionId("winken-2"));
+  CHECK(isMotionId("abcdefghijklmnopqrstuvwxyz-12345"));
+  for (const char* id : {"", "abcdefghijklmnopqrstuvwxyz-123456", "A", "a_b", "a.b", ".upload", "../a", "a/b", "a b", "ä"}) {
+    CHECK(!isMotionId(id));
+  }
+
   std::puts("ok auth-test");
 }
