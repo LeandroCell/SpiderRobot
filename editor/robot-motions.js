@@ -26,7 +26,7 @@ export function createRobotMotions({ robot, robotLibrary, notify, robotPanel, st
 
   function waitForLogin(action, options) {
     robotPanel.setOpen(true);
-    waiting = { action, options };
+    if (!waiting?.options.offerAgain) waiting = { action, options };
     notify('Dafür musst du angemeldet sein. Danach geht es von selbst weiter.');
   }
 
@@ -67,7 +67,11 @@ export function createRobotMotions({ robot, robotLibrary, notify, robotPanel, st
       failure = error;
     }
     // Stopp kann den Start überholt haben. Ohne Antwort weiß niemand, ob der Start noch ankam.
-    if (count !== startCount) return stopRobot();
+    if (count !== startCount) {
+      await stopRobot();
+      if (failure?.code === 'UNAUTHORIZED') robotPanel.showLoginState();
+      return;
+    }
     if (failure) throw failure;
     onPlaying();
   }

@@ -1,7 +1,6 @@
-import { expect, showLive, test } from './robot-test.js';
+import { expect, scenePicture as picture, showLive, test } from './robot-test.js';
 
 const canvas = (page) => page.getByRole('application', { name: /3D-Roboter/ });
-const picture = (page) => canvas(page).screenshot();
 
 /** Der Roboter meldet immer die Winkel, die zuletzt in state.angles stehen. */
 async function fakeStatus(page, state) {

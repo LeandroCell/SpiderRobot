@@ -212,3 +212,17 @@ test('starts with a new motion when there are only damaged ones and no templates
   await button(page, 'Neue Bewegung löschen').click();
   await expect(ownNames(page)).toHaveText(['alt (beschädigt)', 'Neue Bewegung']);
 });
+
+test('undoing a deletion brings back changes the browser could not save', async ({ page }) => {
+  await openNewMotion(page);
+  await page.evaluate(() => {
+    window.originalSetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = () => { throw new DOMException('voll', 'QuotaExceededError'); };
+  });
+  await page.getByLabel('Dauer').fill('999');
+  await button(page, 'Neue Bewegung löschen').click();
+  await page.evaluate(() => { Storage.prototype.setItem = window.originalSetItem; });
+  await button(page, 'Rückgängig').click();
+  await expect(name(page)).toHaveValue('Neue Bewegung');
+  await expect(page.getByLabel('Dauer')).toHaveValue('999');
+});

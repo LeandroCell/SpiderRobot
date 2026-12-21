@@ -165,6 +165,7 @@ function removeOwn(id) {
   function undo() {
     try {
       restore();
+      if (motion) library.save(id, motion); // samt Änderungen, die sich vorher nicht speichern ließen
     } catch {
       const saveAction = { label: 'Als Datei sichern', action: () => { downloadMotion(motion); offerUndo(); } };
       return notify(`Für „${name}“ ist in diesem Browser kein Platz mehr.`, { actions: motion ? [undoAction, saveAction] : [undoAction] });

@@ -333,3 +333,41 @@ test('does not search for networks while a waiting motion starts', async ({ page
   await expect(movement(page)).toHaveText('Neue Bewegung');
   expect(searches).toEqual([]);
 });
+
+test('another click does not push out an undo that waits for the login', async ({ page, fakeRobot }) => {
+  await openHopser(page);
+  await button(page, 'Auf Roboter laden').click();
+  await expect(robotList(page)).toHaveCount(1);
+  await button(page, 'Hopser vom Roboter löschen').click();
+  await expect(robotList(page)).toHaveCount(0);
+  await page.locator('#templates').getByRole('button', { name: 'Tanzen', exact: true }).click();
+  await page.evaluate(() => localStorage.setItem('robotToken', 'abgelaufen'));
+  await undo(page).click();
+  await expect(page.getByLabel('Passwort', { exact: true })).toBeFocused();
+  await page.locator('#play-on-robot').dispatchEvent('click');
+  await login(page);
+  await expect(robotList(page)).toHaveText(['Hopser']);
+  expect(fakeRobot.motions.size).toBe(1);
+});
+
+test('shows the login form after stop overtook a start with an expired login', async ({ page }) => {
+  await page.goto('/');
+  await logIn(page);
+  await page.evaluate(() => localStorage.setItem('robotToken', 'abgelaufen'));
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  await page.route('**/api/playback', async (route) => {
+    await held;
+    await route.continue();
+  });
+  const starting = page.waitForRequest('**/api/playback');
+  await button(page, 'Auf Roboter abspielen').click();
+  await starting;
+  await button(page, 'Stopp').click();
+  await expect(alert(page)).toHaveText('Angehalten');
+  const stoppedAgain = page.waitForResponse('**/api/stop');
+  release();
+  await stoppedAgain;
+  await button(page, 'Auf Roboter abspielen').click();
+  await expect(page.getByLabel('Passwort', { exact: true })).toBeVisible();
+});

@@ -35,3 +35,16 @@ export async function openNewMotion(page) {
   await page.locator('#new-motion').click();
   await page.getByRole('heading', { name: 'Pose 1 von 1' }).waitFor();
 }
+
+/**
+ * Bild der 3D-Szene ohne die Knöpfe darüber: Deren runde Ecken glättet Chrome nicht bei jeder Aufnahme gleich.
+ * Die Option style von screenshot() hilft nicht, die CSP des Editors sperrt sie.
+ */
+export async function scenePicture(page) {
+  const setVisibility = (visibility) => page.locator('#stage-mode, #stage-views')
+    .evaluateAll((groups, value) => groups.forEach((group) => { group.style.visibility = value; }), visibility);
+  await setVisibility('hidden');
+  const picture = await page.locator('#stage-canvas').screenshot();
+  await setVisibility('');
+  return picture;
+}

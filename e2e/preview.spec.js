@@ -1,4 +1,4 @@
-import { expect, openNewMotion, showLive, test } from './robot-test.js';
+import { expect, openNewMotion, scenePicture, showLive, test } from './robot-test.js';
 
 const button = (page, name) => page.getByRole('button', { name });
 const playing = (page) => page.locator('#strip [data-playing]');
@@ -98,9 +98,9 @@ test('with reduced motion nothing starts by itself and poses change without glid
   await expect(canvas).toHaveAttribute('data-ready', '');
   await page.getByRole('option').nth(2).click();
   await page.waitForTimeout(100);
-  const first = await canvas.screenshot();
+  const first = await scenePicture(page);
   await page.waitForTimeout(300);
-  expect((await canvas.screenshot()).equals(first)).toBe(true);
+  expect((await scenePicture(page)).equals(first)).toBe(true);
   await button(page, 'Vorschau abspielen').click();
   await expect(playing(page)).toContainText('1');
 });
