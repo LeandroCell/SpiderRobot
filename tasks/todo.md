@@ -111,6 +111,8 @@ Entscheidungen, Einzelheiten in `plan.md`:
 - Eine Pose bewegt nur Servos, deren Winkel sich ändert. Nur die erste Pose stellt alle acht.
 - Der Chip hält Kennungen und Namen im Arbeitsspeicher, weil das Lesen aller Dateien den Stopp aufhielt.
 - Am Ende einer eigenen Bewegung bleiben Pose und Gesicht stehen, nur `idle` blinzelt.
+- Einen unlesbaren Dateispeicher meldet der Chip nur (`storageReady` im Status). Formatiert wird von Hand,
+  von selbst nur ein noch nie benutzter Speicher.
 
 Offen:
 
@@ -120,8 +122,9 @@ Offen:
 - Ein echter Stromausfall beim Speichern ist nur mit einer Attrappe getestet.
 - Wer ohne Anmeldung eine große Seite abruft und nicht liest, kann den Webserver laut Quelltext länger als
   3 Sekunden aufhalten (seit M1, nicht nachgestellt).
-- Lässt sich der Dateispeicher beim Start nicht öffnen, formatiert ihn der Chip (seit M1). Dabei gingen auch eigene
-  Bewegungen verloren. Der Nutzer soll entscheiden, ob das so bleibt.
+- Der Chip startete am 2026-12-21 einige Minuten lang etwa alle 2 Sekunden neu und fing sich dann von selbst. Dabei
+  lief eine Prüf-Firmware, die den Dateispeicher bei jedem Start leert. Ursache ungeklärt, möglich ist die
+  Stromversorgung über USB. Mit der richtigen Firmware trat es bei 5 Neustarts nicht auf.
 
 **Kontrollpunkt M2:** `pruefer`, Gestaltung im laufenden Programm, Handy, Test am Chip, Bericht.
 

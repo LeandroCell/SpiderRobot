@@ -1,4 +1,4 @@
-// Lädt Editor oder Firmware per WLAN auf den Roboter: npm run deploy -- [--firmware] [--robot http://…]
+// Lädt Editor oder Firmware per WLAN auf den Roboter: npm run deploy -- [--firmware | --format-storage] [--robot http://…]
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -70,10 +70,14 @@ export async function readRobotPassword() {
 
 if (import.meta.main) {
   const { values } = parseArgs({
-    options: { robot: { type: 'string', default: 'http://spider-robot.local' }, firmware: { type: 'boolean' } },
+    options: { robot: { type: 'string', default: 'http://spider-robot.local' }, firmware: { type: 'boolean' }, 'format-storage': { type: 'boolean' } },
   });
   try {
     const headers = await login(values.robot, await readRobotPassword());
+    if (values['format-storage']) {
+      await request(values.robot, 'POST', '/api/storage/format', { headers, timeoutMs: 60_000 });
+      console.log('Dateispeicher neu eingerichtet, er ist jetzt leer');
+    }
     if (values.firmware) {
       console.log('Firmware wird geladen, der Roboter startet danach neu …');
       console.log(`Neue Firmware läuft (${await deployFirmware(values.robot, headers, await readFile(FIRMWARE_FILE))})`);

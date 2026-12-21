@@ -62,6 +62,7 @@ export function createFakeRobot({ password = FAKE_PASSWORD } = {}) {
     currentMotion: '',
     currentFace: 'rest',
     networkConnected: false,
+    storageReady: true,
     apIP: '192.168.4.1',
   };
   const wifi = { connected: false, connecting: false, savedSsid: '' };
@@ -210,6 +211,7 @@ export function createFakeRobot({ password = FAKE_PASSWORD } = {}) {
 
     if (route === 'POST /api/command') return command(req);
     if (route === 'POST /api/playback') return play(req);
+    if (route === 'POST /api/storage/format') throw new ApiError(409, 'STORAGE_READY', 'Der Dateispeicher ist in Ordnung');
     if (route === 'GET /api/motions') return listMotions();
     const motion = /^(?:GET|PUT|DELETE) \/api\/motions\/([^/]*)$/.exec(route);
     if (motion) return motionFile(req, motion[1]);

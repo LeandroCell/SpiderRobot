@@ -220,6 +220,7 @@ void handleGetSettings();
 void handleSetSettings();
 void handleGetStatus();
 extern String playedMotionId;
+extern bool storageReady;
 void updateWifiInfoScroll();
 void recordInput();
 void handleWifiScan();
@@ -312,6 +313,7 @@ void handleGetStatus() {
   json += "\"currentCommand\":\"" + jsonEscape(currentCommand) + "\",";
   json += "\"currentMotion\":\"" + (player.isPlaying() ? playedMotionId : String("")) + "\",";
   json += "\"currentFace\":\"" + jsonEscape(currentFaceName) + "\",";
+  json += "\"storageReady\":" + String(storageReady ? "true" : "false") + ",";
   json += "\"networkConnected\":" + String(networkConnected ? "true" : "false") + ",";
   json += "\"apIP\":\"" + WiFi.softAPIP().toString() + "\"";
   if (networkConnected) {
@@ -567,7 +569,7 @@ void setup() {
   WiFi.setAutoReconnect(false);  // retryStoredWifi() decides when, so our own WiFi stays usable
   WiFi.mode(WIFI_AP);
   preferences.begin("wifi");
-  if (!LittleFS.begin(true)) Serial.println("LittleFS not available.");
+  mountStorage();
   readStoredMotions();
 
   // --- ACCESS POINT CONFIGURATION ---

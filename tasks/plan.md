@@ -94,6 +94,7 @@ Stopp-Sperre. Das ist die einzige Stelle, durch die alle Servo-Befehle laufen.
 | `GET`/`PUT /api/settings` | Servo-Pause, Bildrate | ja |
 | `GET`/`PUT`/`DELETE /api/wifi` | Netz anzeigen (ohne Passwort), setzen, vergessen | ja |
 | `GET /api/wifi/scan` | Netze in der Nähe | ja |
+| `POST /api/storage/format` | unlesbaren Dateispeicher neu einrichten, sonst abgelehnt | ja |
 | `PUT /api/editor-files/{name}` | Editor aktualisieren | ja |
 | `POST /api/firmware` | Firmware aktualisieren | ja |
 

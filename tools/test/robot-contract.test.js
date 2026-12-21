@@ -40,7 +40,7 @@ async function assertError(response, status, code) {
 }
 
 const PROTECTED = [
-  ['POST', '/api/command'], ['GET', '/api/motions'], ['GET', '/api/motions/a'], ['PUT', '/api/motions/a'], ['DELETE', '/api/motions/a'], ['POST', '/api/playback'], ['GET', '/api/wifi'], ['GET', '/api/wifi/scan'], ['PUT', '/api/wifi'],
+  ['POST', '/api/command'], ['GET', '/api/motions'], ['GET', '/api/motions/a'], ['PUT', '/api/motions/a'], ['DELETE', '/api/motions/a'], ['POST', '/api/playback'], ['POST', '/api/storage/format'], ['GET', '/api/wifi'], ['GET', '/api/wifi/scan'], ['PUT', '/api/wifi'],
   ['DELETE', '/api/wifi'], ['POST', '/api/firmware'], ['PUT', '/api/editor-files/app.js.gz'], ['GET', '/api/missing'],
 ];
 
@@ -237,6 +237,11 @@ test('refuses to play what does not exist', async () => {
   for (const body of ['', '{}', { motion: 1 }, { motion: '../a' }, { command: 'fly' }, { command: 'wave', motion: 'a' }]) {
     await assertError(await post('/api/playback', body, headers), 422, 'VALIDATION_ERROR');
   }
+});
+
+test('does not format a storage that works', async () => {
+  assert.equal((await (await call('GET', '/api/status')).json()).storageReady, true);
+  await assertError(await post('/api/storage/format', '', { authorization }), 409, 'STORAGE_READY');
 });
 
 // fetch() würde die Klammern kodieren.

@@ -38,7 +38,7 @@ test('simulated robot reports its status in the firmware format', async () => {
   const response = await fetch(`${await listen(createDevServer())}/api/status`);
   const status = await response.json();
   assert.deepEqual(Object.keys(status).sort(), [
-    'angles', 'apIP', 'buildId', 'currentCommand', 'currentFace', 'currentMotion', 'firmwareVersion', 'freeHeapBytes', 'networkConnected',
+    'angles', 'apIP', 'buildId', 'currentCommand', 'currentFace', 'currentMotion', 'firmwareVersion', 'freeHeapBytes', 'networkConnected', 'storageReady',
   ]);
   assert.equal(status.angles.length, 8);
 });

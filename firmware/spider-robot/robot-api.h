@@ -153,6 +153,42 @@ void handleApiCommand() {
   sendOk();
 }
 
+// ---------- Dateispeicher ----------
+
+bool storageReady = false;
+
+// LittleFS beginnt mit zwei Verwaltungsblöcken. Sind sie leer, wurde der Speicher noch nie benutzt.
+bool isStorageBlank() {
+  const esp_partition_t* partition = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, "spiffs");
+  uint8_t bytes[256];
+  for (size_t offset = 0; offset < 2 * 4096; offset += sizeof(bytes)) {
+    if (!partition || esp_partition_read(partition, offset, bytes, sizeof(bytes)) != ESP_OK) return false;
+    for (const uint8_t byte : bytes) if (byte != 0xFF) return false;
+  }
+  return true;
+}
+
+// Formatiert nur einen unbenutzten Speicher von selbst. Sonst gingen eigene Bewegungen unbemerkt verloren.
+void mountStorage() {
+  storageReady = LittleFS.begin(false) || (isStorageBlank() && LittleFS.begin(true));
+  if (!storageReady) Serial.println("Storage is unreadable, not formatting it.");
+}
+
+bool isStorageReady() {
+  if (!storageReady) sendError(503, "STORAGE_UNREADABLE", "Der Dateispeicher ist nicht lesbar");
+  return storageReady;
+}
+
+void handleFormatStorage() {
+  if (storageReady) {
+    sendError(409, "STORAGE_READY", "Der Dateispeicher ist in Ordnung");
+    return;
+  }
+  storageReady = LittleFS.begin(true);
+  if (storageReady) sendOk();
+  else sendError(500, "STORAGE_ERROR", "Der Dateispeicher ließ sich nicht formatieren");
+}
+
 // ---------- Eigene Bewegungen ----------
 
 struct StoredMotion {
@@ -199,12 +235,14 @@ String lastPathPart() {
 }
 
 bool hasMotionId() {
+  if (!isStorageReady()) return false;
   if (isMotionId(lastPathPart().c_str())) return true;
   sendError(422, "VALIDATION_ERROR", "Kennung der Bewegung ist ungültig");
   return false;
 }
 
 void handleListMotions() {
+  if (!isStorageReady()) return;
   String json;
   for (const StoredMotion& motion : storedMotions) {
     if (json != "") json += ",";
@@ -389,6 +427,10 @@ void receiveEditorFile() {
   static const char* temporaryPath = "/www/.upload";
   if (raw.status == RAW_START) {
     uploadComplete = false;
+    if (isAllowed() && !storageReady) {
+      refuseBody(503, "STORAGE_UNREADABLE", "Der Dateispeicher ist nicht lesbar");
+      return;
+    }
     const size_t freeBytes = LittleFS.totalBytes() - LittleFS.usedBytes();
     const size_t userBytes = countUserBytes();
     const size_t reserved = userBytes < RESERVED_FOR_USER_DATA ? RESERVED_FOR_USER_DATA - userBytes : 0;
@@ -484,6 +526,7 @@ void registerRoutes() {
   onBody("/api/stop", HTTP_POST, handleStop);
   onBody("/api/command", HTTP_POST, handleApiCommand);
 
+  onBody("/api/storage/format", HTTP_POST, handleFormatStorage);
   onBody("/api/playback", HTTP_POST, handlePlayback);
   server.on("/api/motions", HTTP_GET, handleListMotions);
   server.on(UriBraces("/api/motions/{}"), HTTP_GET, handleGetMotion);

@@ -43,6 +43,13 @@ npm run deploy                   Editor aktualisieren
 npm run deploy -- --firmware     Firmware aktualisieren, vorher npm run build:fw
 ```
 
+Meldet der Roboter „Der Dateispeicher ist nicht lesbar“, starte ihn zuerst neu. Hilft das nicht, richtet dieser Befehl
+den Speicher neu ein und lädt den Editor. Eigene Bewegungen auf dem Roboter sind danach gelöscht:
+
+```text
+npm run deploy -- --format-storage
+```
+
 Startet neue Firmware nicht richtig oder meldet sich niemand bei ihr, kehrt der Roboter nach spätestens
 5 Minuten von selbst zur alten zurück. Die Steuerseite von Sesame liegt unter `/classic`.
 
